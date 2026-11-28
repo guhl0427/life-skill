@@ -1,6 +1,11 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react"
 import { NavLink, Link, useNavigate, useLocation, useSearchParams } from "react-router-dom"
 import { useApp } from "../context/useApp"
+import {
+  clearSearchHistory,
+  readSearchHistory,
+  rememberSearch,
+} from "../utils/searchHistory"
 import Icon from "./Icon"
 import { btnPrimary, btnSm } from "./ui"
 
@@ -10,45 +15,121 @@ const navClass = ({ isActive }) =>
 
 function SearchBox({ initialQuery, onSubmit, onClear, inputRef }) {
   const [value, setValue] = useState(initialQuery)
+  const [history, setHistory] = useState(() => readSearchHistory())
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const boxRef = useRef(null)
+
+  useEffect(() => {
+    if (!historyOpen) return
+    const onPointerDown = (e) => {
+      if (!boxRef.current?.contains(e.target)) setHistoryOpen(false)
+    }
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setHistoryOpen(false)
+    }
+    document.addEventListener("pointerdown", onPointerDown)
+    document.addEventListener("keydown", onKeyDown)
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown)
+      document.removeEventListener("keydown", onKeyDown)
+    }
+  }, [historyOpen])
+
+  const handleSubmit = (query) => {
+    const trimmed = query.trim()
+    if (trimmed) setHistory(rememberSearch(trimmed))
+    setHistoryOpen(false)
+    onSubmit(trimmed)
+  }
+
+  const handlePick = (query) => {
+    setValue(query)
+    handleSubmit(query)
+  }
+
+  const handleClearHistory = () => {
+    clearSearchHistory()
+    setHistory([])
+    setHistoryOpen(false)
+  }
+
+  // 输入为空时聚焦才展示历史，避免遮挡正在输入的内容
+  const showHistory = historyOpen && history.length > 0 && !value.trim()
 
   return (
-    <form
-      role="search"
-      className="flex max-w-[360px] flex-1 items-center gap-2 rounded-pill border-2 border-line bg-card px-4 py-2 transition-all duration-200 focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-light)] max-md:min-w-0 max-md:max-w-full"
-      onSubmit={(e) => {
-        e.preventDefault()
-        onSubmit(value.trim())
-      }}
+    <div
+      ref={boxRef}
+      className="relative flex max-w-[360px] flex-1 max-md:min-w-0 max-md:max-w-full"
     >
-      <Icon name="search" className="h-4 w-4 shrink-0 text-ink-faint" />
-      <input
-        ref={inputRef}
-        type="text"
-        name="q"
-        aria-keyshortcuts="/ Control+K Meta+K"
-        placeholder="搜索标题、内容、标签..."
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        className="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-faint focus:outline-none"
-      />
-      {value ? (
-        <button
-          type="button"
-          aria-label="清除搜索"
-          className="shrink-0 rounded-full px-1 text-base leading-none text-ink-faint transition-colors duration-200 hover:text-ink"
-          onClick={() => {
-            setValue("")
-            onClear()
-          }}
-        >
-          ✕
-        </button>
-      ) : (
-        <kbd className="hidden shrink-0 rounded border border-line-soft px-1.5 text-[11px] leading-5 text-ink-faint md:inline">
-          /
-        </kbd>
+      <form
+        role="search"
+        className="flex w-full items-center gap-2 rounded-pill border-2 border-line bg-card px-4 py-2 transition-all duration-200 focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-light)]"
+        onSubmit={(e) => {
+          e.preventDefault()
+          handleSubmit(value)
+        }}
+      >
+        <Icon name="search" className="h-4 w-4 shrink-0 text-ink-faint" />
+        <input
+          ref={inputRef}
+          type="text"
+          name="q"
+          aria-keyshortcuts="/ Control+K Meta+K"
+          placeholder="搜索标题、内容、标签..."
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onFocus={() => setHistoryOpen(true)}
+          className="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-faint focus:outline-none"
+        />
+        {value ? (
+          <button
+            type="button"
+            aria-label="清除搜索"
+            className="shrink-0 rounded-full px-1 text-base leading-none text-ink-faint transition-colors duration-200 hover:text-ink"
+            onClick={() => {
+              setValue("")
+              setHistoryOpen(false)
+              onClear()
+            }}
+          >
+            ✕
+          </button>
+        ) : (
+          <kbd className="hidden shrink-0 rounded border border-line-soft px-1.5 text-[11px] leading-5 text-ink-faint md:inline">
+            /
+          </kbd>
+        )}
+      </form>
+
+      {showHistory && (
+        <div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-sketch border-2 border-line bg-card p-2 shadow-ink-hover">
+          <div className="mb-1 flex items-center justify-between gap-2 px-1.5">
+            <span className="text-xs tracking-wider text-ink-faint">最近搜索</span>
+            <button
+              type="button"
+              aria-label="清除搜索历史"
+              className="rounded-sketch-sm text-xs text-ink-faint transition-colors duration-200 hover:text-primary"
+              onClick={handleClearHistory}
+            >
+              清除
+            </button>
+          </div>
+          <div role="group" aria-label="最近搜索" className="flex flex-col">
+            {history.map((query) => (
+              <button
+                key={query}
+                type="button"
+                className="flex items-center gap-2 rounded-sketch-sm px-2 py-1.5 text-left text-sm text-ink-soft transition-colors duration-200 hover:bg-primary-light hover:text-ink"
+                onClick={() => handlePick(query)}
+              >
+                <Icon name="search" className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
+                <span className="truncate">{query}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
-    </form>
+    </div>
   )
 }
 
