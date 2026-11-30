@@ -265,6 +265,80 @@ describe("Home 多标签筛选", () => {
   })
 })
 
+describe("Home 标签匹配方式", () => {
+  beforeEach(() => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "multi-a",
+          title: "双标签技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: ["tag-1", "tag-6"],
+          starred: false,
+          createdAt: 3,
+          updatedAt: 3,
+        },
+        {
+          id: "multi-b",
+          title: "仅省钱标签",
+          content: "内容",
+          categoryId: null,
+          tagIds: ["tag-1"],
+          starred: false,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+        {
+          id: "multi-c",
+          title: "仅冷知识标签",
+          content: "内容",
+          categoryId: null,
+          tagIds: ["tag-6"],
+          starred: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+  })
+
+  it("任一模式展示包含任意一个选中标签的技巧", () => {
+    renderHome(["/?tag=tag-1&tag=tag-6&tagMode=any"])
+
+    expect(screen.getByText("双标签技巧")).toBeInTheDocument()
+    expect(screen.getByText("仅省钱标签")).toBeInTheDocument()
+    expect(screen.getByText("仅冷知识标签")).toBeInTheDocument()
+  })
+
+  it("在标签面板中可切换为任一满足", () => {
+    renderHome(["/?tag=tag-1&tag=tag-6"])
+    expect(screen.queryByText("仅省钱标签")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: /🏷️ 标签/ }))
+    const modes = screen.getByRole("group", { name: "标签匹配方式" })
+    fireEvent.click(within(modes).getByRole("button", { name: "任一满足" }))
+
+    expect(screen.getByText("仅省钱标签")).toBeInTheDocument()
+    expect(screen.getByText("仅冷知识标签")).toBeInTheDocument()
+    expect(within(modes).getByRole("button", { name: "任一满足" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    )
+  })
+
+  it("剩余标签少于两个时不再展示匹配方式", () => {
+    renderHome(["/?tag=tag-1&tag=tag-6&tagMode=any"])
+
+    fireEvent.click(screen.getByRole("button", { name: "清除标签筛选：省钱" }))
+    fireEvent.click(screen.getByRole("button", { name: /🏷️ 标签/ }))
+
+    expect(screen.queryByRole("group", { name: "标签匹配方式" })).not.toBeInTheDocument()
+    expect(screen.getByText("仅冷知识标签")).toBeInTheDocument()
+  })
+})
+
 describe("Home 批量操作", () => {
   it("批量设置分类", () => {
     renderHome()

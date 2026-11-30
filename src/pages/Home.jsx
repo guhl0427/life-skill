@@ -23,6 +23,7 @@ export default function Home() {
     () => [...new Set(searchParams.getAll("tag"))].filter((id) => tagMap.has(id)),
     [searchParams, tagMap]
   )
+  const tagMode = searchParams.get("tagMode") === "any" ? "any" : "all"
   const untaggedOnly = searchParams.get("untagged") === "1"
   const sortParam = searchParams.get("sort")
   const sort = ["newest", "oldest", "title", "updated", "most", "least"].includes(sortParam) ? sortParam : "newest"
@@ -57,7 +58,11 @@ export default function Home() {
     if (activeCat === "__none__") result = result.filter((t) => !t.categoryId)
     else if (activeCat) result = result.filter((t) => t.categoryId === activeCat)
     if (activeTags.length > 0) {
-      result = result.filter((t) => activeTags.every((id) => (t.tagIds || []).includes(id)))
+      result = result.filter((t) =>
+        tagMode === "any"
+          ? activeTags.some((id) => (t.tagIds || []).includes(id))
+          : activeTags.every((id) => (t.tagIds || []).includes(id))
+      )
     }
     if (untaggedOnly) result = result.filter((t) => !(t.tagIds || []).length)
     if (search) {
@@ -72,7 +77,7 @@ export default function Home() {
     // 置顶的技巧始终排在最前，其余保持当前排序
     result.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
     return result
-  }, [tips, activeCat, activeTags, untaggedOnly, search, sort, activeStarred, categoryMap, tagMap])
+  }, [tips, activeCat, activeTags, tagMode, untaggedOnly, search, sort, activeStarred, categoryMap, tagMap])
 
   // 最近浏览按记录顺序取出仍存在的技巧，过滤已删除或已失效的条目
   const recentTips = useMemo(
@@ -89,7 +94,7 @@ export default function Home() {
   }
 
   // 筛选条件变化时清空选中项，避免误删看不见的技巧
-  const selectionKey = [activeCat, activeTags.join(","), untaggedOnly, activeStarred, search].join("|")
+  const selectionKey = [activeCat, activeTags.join(","), tagMode, untaggedOnly, activeStarred, search].join("|")
   const [selectionFilter, setSelectionFilter] = useState(selectionKey)
   if (selectionFilter !== selectionKey) {
     setSelectionFilter(selectionKey)
@@ -118,6 +123,15 @@ export default function Home() {
       : [...current, id]
     params.delete("tag")
     next.forEach((tagId) => params.append("tag", tagId))
+    // 少于两个标签时匹配方式没有意义，顺手清理掉
+    if (next.length < 2) params.delete("tagMode")
+    setSearchParams(params)
+  }
+
+  const handleTagModeChange = (mode) => {
+    const params = new URLSearchParams(searchParams)
+    if (mode === "any") params.set("tagMode", "any")
+    else params.delete("tagMode")
     setSearchParams(params)
   }
 
@@ -126,12 +140,14 @@ export default function Home() {
     const next = params.getAll("tag").filter((tagId) => tagId !== id)
     params.delete("tag")
     next.forEach((tagId) => params.append("tag", tagId))
+    if (next.length < 2) params.delete("tagMode")
     setSearchParams(params)
   }
 
   const handleClearTags = () => {
     const params = new URLSearchParams(searchParams)
     params.delete("tag")
+    params.delete("tagMode")
     setSearchParams(params)
   }
 
@@ -140,6 +156,7 @@ export default function Home() {
     params.delete("cat")
     params.delete("starred")
     params.delete("tag")
+    params.delete("tagMode")
     params.delete("untagged")
     params.delete("q")
     setSearchParams(params)
@@ -153,7 +170,7 @@ export default function Home() {
 
   const handleResetAll = () => {
     const params = new URLSearchParams(searchParams)
-    ;["cat", "starred", "tag", "untagged", "q"].forEach((key) => params.delete(key))
+    ;["cat", "starred", "tag", "tagMode", "untagged", "q"].forEach((key) => params.delete(key))
     setSearchParams(params)
   }
 
@@ -274,6 +291,8 @@ export default function Home() {
         activeStarred={activeStarred}
         onStarredChange={handleStarredChange}
         activeTags={activeTags}
+        tagMode={tagMode}
+        onTagModeChange={handleTagModeChange}
         untagged={untaggedOnly}
         uncategorized={activeCat === "__none__"}
         search={search}

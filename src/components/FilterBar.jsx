@@ -19,6 +19,8 @@ export default function FilterBar({
   activeStarred,
   onStarredChange,
   activeTags,
+  tagMode = "all",
+  onTagModeChange,
   untagged,
   uncategorized,
   search,
@@ -248,12 +250,46 @@ export default function FilterBar({
           ref={tagPanelRef}
           className="absolute left-0 right-0 top-full z-30 mt-1 rounded-sketch border-2 border-line bg-card p-3 shadow-ink-hover"
         >
-          <div className="mb-2 flex items-center justify-between gap-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs tracking-wider text-ink-faint">
               按标签筛选
-              {activeTags.length > 0 && `（已选 ${activeTags.length} 个，需同时满足）`}
+              {activeTags.length > 0 && `（已选 ${activeTags.length} 个）`}
             </span>
             <div className="flex items-center gap-3">
+              {activeTags.length > 1 && (
+                <div
+                  role="group"
+                  aria-label="标签匹配方式"
+                  className="flex overflow-hidden rounded-sketch-sm border-2 border-line"
+                >
+                  <button
+                    type="button"
+                    className={
+                      "px-2.5 py-1 text-[11px] transition-colors duration-200 " +
+                      (tagMode === "all"
+                        ? "bg-primary text-on-primary"
+                        : "bg-card text-ink-soft hover:bg-primary-light hover:text-ink")
+                    }
+                    aria-pressed={tagMode === "all"}
+                    onClick={() => onTagModeChange?.("all")}
+                  >
+                    全部满足
+                  </button>
+                  <button
+                    type="button"
+                    className={
+                      "border-l-2 border-line px-2.5 py-1 text-[11px] transition-colors duration-200 " +
+                      (tagMode === "any"
+                        ? "bg-primary text-on-primary"
+                        : "bg-card text-ink-soft hover:bg-primary-light hover:text-ink")
+                    }
+                    aria-pressed={tagMode === "any"}
+                    onClick={() => onTagModeChange?.("any")}
+                  >
+                    任一满足
+                  </button>
+                </div>
+              )}
               {activeTags.length > 0 && (
                 <button
                   type="button"
