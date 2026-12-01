@@ -178,3 +178,43 @@ describe("Stats 近 7 天活跃度", () => {
     expect(screen.getByText("最近 7 天还没有新增或使用记录。")).toBeInTheDocument()
   })
 })
+
+describe("Stats 连续活跃", () => {
+  it("展示当前连续活跃天数与历史最长记录", () => {
+    const now = Date.now()
+    const day = 24 * 60 * 60 * 1000
+
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "today",
+          title: "今天新增",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: "yesterday",
+          title: "昨天使用",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 1,
+          lastUsedAt: now - day,
+          createdAt: now - 2 * day,
+          updatedAt: now,
+        },
+      ])
+    )
+
+    renderStats()
+
+    expect(screen.getByText("连续活跃天数")).toBeInTheDocument()
+    expect(screen.getByText("历史最长 3 天")).toBeInTheDocument()
+  })
+})
