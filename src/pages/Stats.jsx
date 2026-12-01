@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import { pageTitle, btnPrimary } from "../components/ui"
 import { formatDate } from "../utils/format"
+import { buildWeekActivity } from "../utils/usageActivity"
 
 export default function Stats() {
   const { tips, categories, tags } = useApp()
@@ -74,10 +75,17 @@ export default function Stats() {
       )
       .slice(0, 5)
 
+    const week = buildWeekActivity(active)
+    const weekMax = Math.max(
+      1,
+      ...week.days.map((day) => Math.max(day.created, day.used))
+    )
+
     return {
       total, starred, usedCats, unusedCats, uncategorizedStat,
       tagCounts, untagged, trashedCount,
       totalUsage, usedTips, neverUsed, topUsed, staleTips,
+      week, weekMax,
     }
   }, [tips, categories, tags])
 
@@ -93,6 +101,9 @@ export default function Stats() {
       </div>
     )
   }
+
+  const barHeight = (count) =>
+    count > 0 ? Math.max(6, Math.round((count / stats.weekMax) * 100)) + "%" : "2px"
 
   return (
     <div>
@@ -130,6 +141,60 @@ export default function Stats() {
         <div className="bg-card px-4 py-4 text-center">
           <div className="font-display text-[22px] leading-tight tabular-nums text-primary">{stats.neverUsed}</div>
           <div className="mt-1 text-xs text-ink-soft">从未使用</div>
+        </div>
+      </div>
+
+      <h2 className="mb-4 font-display text-lg text-ink">最近 7 天</h2>
+      <div className="mb-8 rounded-sketch-lg border-2 border-line bg-card p-4 shadow-ink max-[480px]:p-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className="text-sm text-ink-soft">
+            新增 {stats.week.createdTotal} 条 · 使用 {stats.week.usedTotal} 次
+          </p>
+          <p className="text-xs tabular-nums text-ink-faint">活跃 {stats.week.activeDays} / 7 天</p>
+        </div>
+        {stats.week.createdTotal + stats.week.usedTotal === 0 && (
+          <p className="mb-3 text-xs text-ink-faint">最近 7 天还没有新增或使用记录。</p>
+        )}
+        <div className="flex items-end gap-2 max-[480px]:gap-1">
+          {stats.week.days.map((day) => (
+            <div
+              key={day.day}
+              role="group"
+              aria-label={`${day.label}：新增 ${day.created} 条，使用 ${day.used} 次`}
+              title={`${day.label}：新增 ${day.created} 条，使用 ${day.used} 次`}
+              className="flex min-w-0 flex-1 flex-col items-center gap-1"
+            >
+              <div className="flex h-24 w-full items-end justify-center gap-1 rounded-sketch-sm bg-paper-deep px-1 max-[480px]:h-20">
+                <span
+                  aria-hidden="true"
+                  className={
+                    "w-1.5 rounded-t-sm transition-[height] duration-500 ease-spring " +
+                    (day.created > 0 ? "bg-primary" : "bg-line-soft")
+                  }
+                  style={{ height: barHeight(day.created) }}
+                />
+                <span
+                  aria-hidden="true"
+                  className={
+                    "w-1.5 rounded-t-sm transition-[height] duration-500 ease-spring " +
+                    (day.used > 0 ? "bg-accent" : "bg-line-soft")
+                  }
+                  style={{ height: barHeight(day.used) }}
+                />
+              </div>
+              <span className="whitespace-nowrap text-[11px] tabular-nums text-ink-faint">{day.label}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-faint">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[2px] bg-primary" />
+            新增
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[2px] bg-accent" />
+            使用
+          </span>
         </div>
       </div>
 
