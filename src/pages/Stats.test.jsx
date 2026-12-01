@@ -102,3 +102,79 @@ describe("Stats 数据健康", () => {
     expect(screen.getByRole("link", { name: /回收站/ })).toHaveTextContent("1")
   })
 })
+
+describe("Stats 近 7 天活跃度", () => {
+  it("汇总最近 7 天的新增与使用次数", () => {
+    const now = Date.now()
+    const day = 24 * 60 * 60 * 1000
+
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "new-today",
+          title: "今天新增",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: "used-today",
+          title: "今天使用",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 1,
+          lastUsedAt: now,
+          usageLog: [now],
+          createdAt: now - 10 * day,
+          updatedAt: now,
+        },
+        {
+          id: "old-tip",
+          title: "很久以前",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: now - 30 * day,
+          updatedAt: now - 30 * day,
+        },
+      ])
+    )
+
+    renderStats()
+
+    expect(screen.getByText("新增 1 条 · 使用 1 次")).toBeInTheDocument()
+    expect(screen.getByText("活跃 1 / 7 天")).toBeInTheDocument()
+    expect(screen.queryByText(/最近 7 天还没有新增或使用记录/)).not.toBeInTheDocument()
+  })
+
+  it("最近 7 天没有活动时给出空状态提示", () => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "old-tip",
+          title: "很久以前",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: Date.now() - 30 * 24 * 60 * 60 * 1000,
+          updatedAt: Date.now() - 30 * 24 * 60 * 60 * 1000,
+        },
+      ])
+    )
+
+    renderStats()
+
+    expect(screen.getByText("新增 0 条 · 使用 0 次")).toBeInTheDocument()
+    expect(screen.getByText("活跃 0 / 7 天")).toBeInTheDocument()
+    expect(screen.getByText("最近 7 天还没有新增或使用记录。")).toBeInTheDocument()
+  })
+})
