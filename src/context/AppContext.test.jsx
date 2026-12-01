@@ -137,6 +137,7 @@ describe("AppProvider", () => {
     const after = api.tips.find((t) => t.id === "tip-1")
     expect(after.usageCount).toBe((before.usageCount || 0) + 1)
     expect(after.lastUsedAt).toBeGreaterThan(0)
+    expect(after.usageLog).toEqual([after.lastUsedAt])
     expect(after.updatedAt).toBe(before.updatedAt)
   })
 

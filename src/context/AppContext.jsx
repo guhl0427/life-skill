@@ -2,6 +2,7 @@ import { useMemo, useCallback, useEffect } from "react"
 import { AppContext } from "./app-context"
 import { useLocalStorage } from "../hooks/useLocalStorage"
 import { seedCategories, seedTags, seedTips } from "../data/seed"
+import { appendUsageLog } from "../utils/usageActivity"
 
 const SEED_VERSION = "2026-11-21.2"
 const SEED_VERSION_KEY = "ls_seed_version"
@@ -121,11 +122,16 @@ export function AppProvider({ children }) {
 
   const markUsed = useCallback((id) => {
     setTips((prev) =>
-      prev.map((t) =>
-        t.id === id
-          ? { ...t, usageCount: (t.usageCount || 0) + 1, lastUsedAt: Date.now() }
-          : t
-      )
+      prev.map((t) => {
+        if (t.id !== id) return t
+        const now = Date.now()
+        return {
+          ...t,
+          usageCount: (t.usageCount || 0) + 1,
+          lastUsedAt: now,
+          usageLog: appendUsageLog(t.usageLog, now),
+        }
+      })
     )
   }, [setTips])
 
