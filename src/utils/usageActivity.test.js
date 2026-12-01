@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { appendUsageLog, buildWeekActivity, USAGE_LOG_LIMIT } from "./usageActivity"
+import {
+  appendUsageLog,
+  buildActivityStreak,
+  buildWeekActivity,
+  USAGE_LOG_LIMIT,
+} from "./usageActivity"
 
 // 固定为 2026-12-01 12:00（本地时区），最近 7 天即 11/25 - 12/01
 const now = new Date(2026, 11, 1, 12, 0, 0).getTime()
@@ -65,6 +70,44 @@ describe("buildWeekActivity", () => {
     expect(week.createdTotal).toBe(0)
     expect(week.usedTotal).toBe(0)
     expect(week.activeDays).toBe(0)
+  })
+})
+
+describe("buildActivityStreak", () => {
+  it("按新增与使用记录汇总当前连续与历史最长天数", () => {
+    const tips = [
+      { id: "a", createdAt: at(11, 27), usageLog: [at(11, 28)] },
+      { id: "b", createdAt: at(11, 1), usageLog: [at(11, 29), at(11, 30), at(12, 1)] },
+      { id: "c", createdAt: at(11, 20) },
+      { id: "d", createdAt: at(11, 26), usageLog: [at(11, 26)], deletedAt: at(12, 1) },
+    ]
+
+    expect(buildActivityStreak(tips, now)).toEqual({ current: 5, best: 5 })
+  })
+
+  it("今天还没有活动时，昨天有活动仍视为连续未中断", () => {
+    const tips = [{ id: "a", createdAt: at(11, 1), usageLog: [at(11, 29), at(11, 30)] }]
+
+    expect(buildActivityStreak(tips, now)).toEqual({ current: 2, best: 2 })
+  })
+
+  it("活跃中断时当前连续归零，历史最长仍保留", () => {
+    const tips = [
+      { id: "a", createdAt: at(11, 20) },
+      { id: "b", createdAt: at(11, 1), usageLog: [at(11, 2), at(11, 3)] },
+    ]
+
+    expect(buildActivityStreak(tips, now)).toEqual({ current: 0, best: 3 })
+  })
+
+  it("兼容只有 lastUsedAt 的旧数据", () => {
+    const tips = [{ id: "a", createdAt: at(11, 30), lastUsedAt: at(12, 1) }]
+
+    expect(buildActivityStreak(tips, now)).toEqual({ current: 2, best: 2 })
+  })
+
+  it("没有记录时返回 0", () => {
+    expect(buildActivityStreak([], now)).toEqual({ current: 0, best: 0 })
   })
 })
 

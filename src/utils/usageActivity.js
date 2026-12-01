@@ -8,6 +8,12 @@ function dayKey(ts) {
   return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate()
 }
 
+// 用本地年月日构造日期序号，跨夏令时也能稳定地按天比较
+function dayOrdinal(ts) {
+  const d = new Date(ts)
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000)
+}
+
 // 追加一次使用时间点，超出上限时丢弃最早的记录
 export function appendUsageLog(log, ts) {
   const list = Array.isArray(log) ? log : []
@@ -61,4 +67,42 @@ export function buildWeekActivity(tips, now = Date.now(), days = 7) {
   }
 
   return { days: buckets, createdTotal, usedTotal, activeDays }
+}
+
+// 汇总出现过新增或使用记录的本地日期序号，已删除的技巧不计入
+function activityOrdinals(tips) {
+  const ordinals = new Set()
+  for (const tip of tips) {
+    if (tip.deletedAt) continue
+    if (typeof tip.createdAt === "number" && tip.createdAt > 0) {
+      ordinals.add(dayOrdinal(tip.createdAt))
+    }
+    for (const ts of usageTimestamps(tip)) ordinals.add(dayOrdinal(ts))
+  }
+  return ordinals
+}
+
+// 连续活跃天数：今天（或昨天）有活动即视为连续未中断，同时返回历史最长连续天数
+export function buildActivityStreak(tips, now = Date.now()) {
+  const ordinals = activityOrdinals(tips)
+  if (ordinals.size === 0) return { current: 0, best: 0 }
+
+  const today = dayOrdinal(now)
+  let cursor = ordinals.has(today) ? today : ordinals.has(today - 1) ? today - 1 : null
+  let current = 0
+  while (cursor !== null && ordinals.has(cursor)) {
+    current += 1
+    cursor -= 1
+  }
+
+  let best = 0
+  let run = 0
+  let prev = null
+  for (const day of [...ordinals].sort((a, b) => a - b)) {
+    run = prev !== null && day === prev + 1 ? run + 1 : 1
+    if (run > best) best = run
+    prev = day
+  }
+
+  return { current, best }
 }
