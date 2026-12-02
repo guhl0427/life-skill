@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import { pageTitle, btnPrimary } from "../components/ui"
 import { formatDate } from "../utils/format"
-import { buildWeekActivity } from "../utils/usageActivity"
+import { buildActivityStreak, buildWeekActivity } from "../utils/usageActivity"
 
 export default function Stats() {
   const { tips, categories, tags } = useApp()
@@ -80,12 +80,13 @@ export default function Stats() {
       1,
       ...week.days.map((day) => Math.max(day.created, day.used))
     )
+    const streak = buildActivityStreak(active)
 
     return {
       total, starred, usedCats, unusedCats, uncategorizedStat,
       tagCounts, untagged, trashedCount,
       totalUsage, usedTips, neverUsed, topUsed, staleTips,
-      week, weekMax,
+      week, weekMax, streak,
     }
   }, [tips, categories, tags])
 
@@ -129,7 +130,7 @@ export default function Stats() {
       </div>
 
       <h2 className="mb-4 font-display text-lg text-ink">使用情况</h2>
-      <div className="mb-4 grid grid-cols-3 gap-px overflow-hidden rounded-sketch-lg border-2 border-line bg-line-soft shadow-ink max-[480px]:grid-cols-1">
+      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-sketch-lg border-2 border-line bg-line-soft shadow-ink md:grid-cols-4">
         <div className="bg-card px-4 py-4 text-center">
           <div className="font-display text-[22px] leading-tight tabular-nums text-primary">{stats.totalUsage}</div>
           <div className="mt-1 text-xs text-ink-soft">累计使用次数</div>
@@ -141,6 +142,11 @@ export default function Stats() {
         <div className="bg-card px-4 py-4 text-center">
           <div className="font-display text-[22px] leading-tight tabular-nums text-primary">{stats.neverUsed}</div>
           <div className="mt-1 text-xs text-ink-soft">从未使用</div>
+        </div>
+        <div className="bg-card px-4 py-4 text-center">
+          <div className="font-display text-[22px] leading-tight tabular-nums text-primary">{stats.streak.current}</div>
+          <div className="mt-1 text-xs text-ink-soft">连续活跃天数</div>
+          <div className="mt-0.5 text-[11px] tabular-nums text-ink-faint">历史最长 {stats.streak.best} 天</div>
         </div>
       </div>
 
