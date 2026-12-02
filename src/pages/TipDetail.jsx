@@ -6,6 +6,7 @@ import Icon from "../components/Icon"
 import { formatDate, formatDateTime } from "../utils/format"
 import { downloadTipMarkdown } from "../utils/exportTip"
 import { rememberRecentTip } from "../utils/recentTips"
+import { buildUsageHistory } from "../utils/usageActivity"
 import ShareImageDialog from "../components/ShareImageDialog"
 import { btnPrimary, btnOutline, btnDanger, btnSm } from "../components/ui"
 
@@ -36,7 +37,7 @@ async function copyToClipboard(text) {
 
 export default function TipDetail() {
   const { id } = useParams()
-  const { tips, getTip, categoryMap, tagMap, toggleStar, deleteTip, markUsed } = useApp()
+  const { tips, getTip, categoryMap, tagMap, toggleStar, deleteTip, markUsed, undoLastUse } = useApp()
   const navigate = useNavigate()
   const [showDelete, setShowDelete] = useState(false)
   const [copyState, setCopyState] = useState("idle")
@@ -61,6 +62,7 @@ export default function TipDetail() {
 
   const cat = categoryMap.get(tip.categoryId)
   const tipTags = (tip.tagIds || []).map((tid) => tagMap.get(tid)).filter(Boolean)
+  const usageHistory = tip.usageCount > 0 ? buildUsageHistory(tip) : []
 
   const activeTips = tips.filter((t) => !t.deletedAt)
   const tipTagIds = new Set(tip.tagIds || [])
@@ -220,6 +222,35 @@ export default function TipDetail() {
             </span>
           )}
         </div>
+
+        {usageHistory.length > 0 && (
+          <section
+            aria-labelledby="usage-history-heading"
+            className="mt-3 rounded-sketch border-2 border-dashed border-line-soft bg-paper-deep px-4 py-3"
+          >
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="usage-history-heading" className="font-display text-sm text-ink">使用记录</h2>
+              <button
+                type="button"
+                className="rounded-sketch-sm text-xs text-ink-faint transition-colors duration-200 hover:text-primary"
+                onClick={() => undoLastUse(id)}
+              >
+                撤销上次使用
+              </button>
+            </div>
+            <ul className="flex flex-wrap gap-2">
+              {usageHistory.map((record) => (
+                <li
+                  key={record.key}
+                  className="rounded-sketch-sm border border-line-soft bg-card px-2.5 py-1 text-xs tabular-nums text-ink-soft"
+                >
+                  {record.label}
+                  {record.count > 1 && <span className="ml-1 text-ink-faint">× {record.count}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {tipTags.length > 0 && (
           <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1">

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { render, screen, fireEvent, waitFor } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { AppProvider } from "../context/AppContext"
 import TipDetail from "./TipDetail"
+import { formatDate } from "../utils/format"
 
 beforeEach(() => {
   localStorage.clear()
@@ -115,6 +116,51 @@ describe("TipDetail 使用记录", () => {
     fireEvent.click(screen.getByRole("button", { name: "✅ 今天用到了" }))
 
     expect(screen.getByText(/已使用 1 次/)).toBeInTheDocument()
+  })
+})
+
+describe("TipDetail 使用记录与撤销", () => {
+  it("按日期展示使用记录并支持撤销上次使用", () => {
+    const today = new Date()
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 9, 0, 0).getTime()
+    const todayMorning = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 8, 0, 0).getTime()
+    const todayEvening = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 20, 0, 0).getTime()
+
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "tip-used",
+          title: "用过的技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 3,
+          lastUsedAt: todayEvening,
+          usageLog: [yesterday, todayMorning, todayEvening],
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+
+    renderDetail("tip-used")
+
+    const region = screen.getByRole("region", { name: "使用记录" })
+    expect(within(region).getByText(formatDate(todayEvening))).toBeInTheDocument()
+    expect(within(region).getByText(formatDate(yesterday))).toBeInTheDocument()
+    expect(within(region).getByText("× 2")).toBeInTheDocument()
+
+    fireEvent.click(within(region).getByRole("button", { name: "撤销上次使用" }))
+
+    expect(screen.getByText(/已使用 2 次/)).toBeInTheDocument()
+    expect(within(screen.getByRole("region", { name: "使用记录" })).queryByText("× 2")).not.toBeInTheDocument()
+
+    const stored = JSON.parse(localStorage.getItem("ls_tips"))[0]
+    expect(stored.usageCount).toBe(2)
+    expect(stored.usageLog).toEqual([yesterday, todayMorning])
+    expect(stored.lastUsedAt).toBe(todayMorning)
   })
 })
 
