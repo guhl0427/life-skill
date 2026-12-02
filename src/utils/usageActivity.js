@@ -1,4 +1,4 @@
-import { formatMonthDay } from "./format"
+import { formatDate, formatMonthDay } from "./format"
 
 // 每条技巧最多保留的使用时间点，避免 localStorage 无限增长
 export const USAGE_LOG_LIMIT = 60
@@ -80,6 +80,28 @@ function activityOrdinals(tips) {
     for (const ts of usageTimestamps(tip)) ordinals.add(dayOrdinal(ts))
   }
   return ordinals
+}
+
+// 按本地日期聚合使用记录，返回最近 limit 天及每天的使用次数（新的在前）
+export function buildUsageHistory(tip, limit = 5) {
+  const timestamps = usageTimestamps(tip)
+    .slice()
+    .sort((a, b) => b - a)
+  const groups = []
+  for (const ts of timestamps) {
+    const key = dayKey(ts)
+    const last = groups[groups.length - 1]
+    if (last && last.key === key) {
+      last.count += 1
+      continue
+    }
+    groups.push({
+      key,
+      label: formatDate(ts),
+      count: 1,
+    })
+  }
+  return groups.slice(0, limit)
 }
 
 // 连续活跃天数：今天（或昨天）有活动即视为连续未中断，同时返回历史最长连续天数
