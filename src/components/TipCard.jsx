@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import { formatDate } from "../utils/format"
-import { getSnippet, splitByKeywords } from "../utils/search"
+import { getMatchExcerpt, getSnippet, splitByKeywords } from "../utils/search"
 
 function highlightText(text, query) {
   const parts = splitByKeywords(text, query)
@@ -21,6 +21,7 @@ export default function TipCard({ tip, search, showActions, onDelete, selectable
   const menuRef = useRef(null)
   const cat = categoryMap.get(tip.categoryId)
   const tipTags = (tip.tagIds || []).map((id) => tagMap.get(id)).filter(Boolean)
+  const searchExcerpt = search ? getMatchExcerpt(tip, search, categoryMap, tagMap) : null
 
   useEffect(() => {
     if (!menuOpen) return
@@ -56,7 +57,20 @@ export default function TipCard({ tip, search, showActions, onDelete, selectable
         {search ? highlightText(tip.title, search) : tip.title}
       </h3>
       <p className="mt-1.5 line-clamp-3 flex-1 text-sm leading-relaxed text-ink-soft max-md:text-[13px] max-md:line-clamp-2">
-        {search ? highlightText(getSnippet(tip.content, search), search) : tip.content}
+        {search && searchExcerpt ? (
+          <>
+            {searchExcerpt.label && (
+              <span className="mr-1.5 rounded-[3px] bg-paper-deep px-1 py-0.5 text-[11px] text-ink-faint">
+                {searchExcerpt.label}
+              </span>
+            )}
+            {highlightText(searchExcerpt.text, search)}
+          </>
+        ) : search ? (
+          highlightText(getSnippet(tip.content, search), search)
+        ) : (
+          tip.content
+        )}
       </p>
     </>
   )

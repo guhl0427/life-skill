@@ -2,20 +2,28 @@ export function getKeywords(query) {
   return (query || "").toLowerCase().split(/\s+/).filter(Boolean)
 }
 
-function buildHaystack(tip, categoryMap, tagMap) {
+// 按展示优先级列出可搜索字段，全文匹配与摘要共用，避免两处逻辑不一致
+function searchFields(tip, categoryMap, tagMap) {
   const cat = categoryMap?.get(tip.categoryId)
-  const tagNames = (tip.tagIds || []).map((id) => tagMap?.get(id)?.name || "")
+  const tagNames = (tip.tagIds || [])
+    .map((id) => tagMap?.get(id)?.name || "")
+    .filter(Boolean)
   return [
-    tip.title,
-    tip.content,
-    tip.scenario,
-    tip.duration,
-    tip.difficulty,
-    tip.notes,
-    ...(tip.materials || []),
-    cat?.name,
-    ...tagNames,
-  ].filter(Boolean).join("\n").toLowerCase()
+    { label: "", text: tip.content },
+    { label: "步骤", text: (tip.steps || []).join("；") },
+    { label: "材料", text: (tip.materials || []).join("、") },
+    { label: "注意", text: tip.notes },
+    { label: "场景", text: tip.scenario },
+    { label: "耗时", text: tip.duration },
+    { label: "难度", text: tip.difficulty },
+    { label: "分类", text: cat?.name },
+    { label: "标签", text: tagNames.join(" ") },
+  ].filter((field) => field.text)
+}
+
+function buildHaystack(tip, categoryMap, tagMap) {
+  const fields = searchFields(tip, categoryMap, tagMap).map((field) => field.text)
+  return [tip.title, ...fields].filter(Boolean).join("\n").toLowerCase()
 }
 
 export function matchesTip(tip, query, categoryMap, tagMap) {
@@ -23,6 +31,24 @@ export function matchesTip(tip, query, categoryMap, tagMap) {
   if (keywords.length === 0) return true
   const haystack = buildHaystack(tip, categoryMap, tagMap)
   return keywords.every((keyword) => haystack.includes(keyword))
+}
+
+// 找出命中关键词最多的字段，返回字段名与摘要，用于解释卡片为何匹配
+export function getMatchExcerpt(tip, query, categoryMap, tagMap, maxLength = 90) {
+  const keywords = getKeywords(query)
+  if (keywords.length === 0) return null
+
+  let best = null
+  for (const field of searchFields(tip, categoryMap, tagMap)) {
+    const text = field.text.toLowerCase()
+    const hits = keywords.filter((keyword) => text.includes(keyword)).length
+    if (hits === 0) continue
+    if (!best || hits > best.hits) best = { label: field.label, text: field.text, hits }
+    if (hits === keywords.length) break
+  }
+
+  if (!best) return null
+  return { label: best.label, text: getSnippet(best.text, query, maxLength) }
 }
 
 export function getSnippet(text, query, maxLength = 90) {
