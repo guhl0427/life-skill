@@ -141,6 +141,20 @@ describe("AppProvider", () => {
     expect(after.updatedAt).toBe(before.updatedAt)
   })
 
+  it("撤销上次使用会回退次数与最近使用时间", () => {
+    renderApp()
+    act(() => api.markUsed("tip-1"))
+    act(() => api.markUsed("tip-1"))
+    expect(api.tips.find((t) => t.id === "tip-1").usageCount).toBe(2)
+
+    act(() => api.undoLastUse("tip-1"))
+
+    const after = api.tips.find((t) => t.id === "tip-1")
+    expect(after.usageCount).toBe(1)
+    expect(after.usageLog).toHaveLength(1)
+    expect(after.lastUsedAt).toBe(after.usageLog[0])
+  })
+
   it("新建分类与标签时返回带 id 的对象", () => {
     renderApp()
 

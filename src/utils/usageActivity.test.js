@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   appendUsageLog,
   buildActivityStreak,
+  buildUsageHistory,
   buildWeekActivity,
   USAGE_LOG_LIMIT,
 } from "./usageActivity"
@@ -108,6 +109,37 @@ describe("buildActivityStreak", () => {
 
   it("没有记录时返回 0", () => {
     expect(buildActivityStreak([], now)).toEqual({ current: 0, best: 0 })
+  })
+})
+
+describe("buildUsageHistory", () => {
+  it("按本地日期聚合使用记录并按时间倒序返回", () => {
+    const history = buildUsageHistory({
+      usageLog: [at(11, 29, 9), at(12, 1, 8), at(12, 1, 20), at(11, 30, 10)],
+    })
+
+    expect(history.map((record) => record.label)).toEqual(["2026/12/01", "2026/11/30", "2026/11/29"])
+    expect(history.map((record) => record.count)).toEqual([2, 1, 1])
+  })
+
+  it("限制返回的日期数量", () => {
+    const history = buildUsageHistory(
+      { usageLog: [at(11, 25), at(11, 26), at(11, 27), at(11, 28)] },
+      2
+    )
+
+    expect(history.map((record) => record.label)).toEqual(["2026/11/28", "2026/11/27"])
+  })
+
+  it("兼容只有 lastUsedAt 的旧数据并忽略无效值", () => {
+    expect(buildUsageHistory({ lastUsedAt: at(12, 1) })).toEqual([
+      { key: expect.any(String), label: "2026/12/01", count: 1 },
+    ])
+    expect(buildUsageHistory({ usageLog: [at(12, 1), null, 0] })).toHaveLength(1)
+  })
+
+  it("没有使用记录时返回空数组", () => {
+    expect(buildUsageHistory({})).toEqual([])
   })
 })
 

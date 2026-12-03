@@ -135,6 +135,27 @@ export function AppProvider({ children }) {
     )
   }, [setTips])
 
+  // 撤销最近一次使用记录，回退使用次数与最近使用时间
+  const undoLastUse = useCallback((id) => {
+    setTips((prev) =>
+      prev.map((t) => {
+        if (t.id !== id) return t
+        const count = t.usageCount || 0
+        if (count === 0) return t
+        const log = Array.isArray(t.usageLog)
+          ? t.usageLog.filter((ts) => typeof ts === "number" && ts > 0)
+          : []
+        const nextLog = log.slice(0, -1)
+        return {
+          ...t,
+          usageCount: count - 1,
+          lastUsedAt: nextLog.length > 0 ? nextLog[nextLog.length - 1] : null,
+          usageLog: nextLog,
+        }
+      })
+    )
+  }, [setTips])
+
   const getTip = useCallback(
     (id) => tips.find((t) => t.id === id && !t.deletedAt),
     [tips]
@@ -206,7 +227,7 @@ export function AppProvider({ children }) {
       value={{
         tips, categories, tags, categoryMap, tagMap,
         addTip, updateTip, deleteTip, restoreTip, restoreAllTips, purgeTip, emptyTrash,
-        getTip, toggleStar, togglePin, markUsed,
+        getTip, toggleStar, togglePin, markUsed, undoLastUse,
         addCategory, updateCategory, deleteCategory, mergeCategories,
         addTag, updateTag, deleteTag, mergeTags, importData,
       }}
