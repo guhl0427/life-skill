@@ -433,6 +433,42 @@ describe("Home 搜索", () => {
     expect(screen.getByText("香蕉保鲜法")).toBeInTheDocument()
     expect(screen.queryByText("衣服折叠法省空间")).not.toBeInTheDocument()
   })
+
+  it("搜索命中步骤时展示步骤摘要与字段标注", () => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "step-tip",
+          title: "厨房去油",
+          content: "适用于灶台和墙面",
+          steps: ["撒上小苏打静置十分钟", "用湿布擦净"],
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+        {
+          id: "other-tip",
+          title: "冰箱除味",
+          content: "放一卷卫生纸",
+          steps: ["定期更换"],
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+    renderHome(["/?q=小苏打"])
+
+    expect(screen.getByText("厨房去油")).toBeInTheDocument()
+    expect(screen.queryByText("冰箱除味")).not.toBeInTheDocument()
+    expect(screen.getByText("步骤")).toBeInTheDocument()
+    expect(screen.getByText(/静置十分钟/)).toBeInTheDocument()
+  })
 })
 
 describe("Home 最近浏览", () => {
