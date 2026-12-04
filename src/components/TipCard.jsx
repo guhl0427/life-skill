@@ -14,7 +14,7 @@ function highlightText(text, query) {
   )
 }
 
-export default function TipCard({ tip, search, showActions, onDelete, selectable, selected, onSelect }) {
+export default function TipCard({ tip, search, showActions, onDelete, onUse, selectable, selected, onSelect }) {
   const { categoryMap, tagMap, toggleStar, togglePin } = useApp()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -176,8 +176,18 @@ export default function TipCard({ tip, search, showActions, onDelete, selectable
             {menuOpen && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute bottom-full right-0 z-20 mb-1 flex w-24 flex-col overflow-hidden rounded-sketch border-2 border-line bg-card p-1 shadow-ink-hover"
+                className="absolute bottom-full right-0 z-20 mb-1 flex w-28 flex-col overflow-hidden rounded-sketch border-2 border-line bg-card p-1 shadow-ink-hover"
               >
+                <button
+                  type="button"
+                  className="rounded-sketch-sm px-2.5 py-1.5 text-left text-sm text-ink-soft transition-colors duration-200 hover:bg-primary-light hover:text-ink"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onUse?.(tip)
+                  }}
+                >
+                  今天用到了
+                </button>
                 <button
                   type="button"
                   className="rounded-sketch-sm px-2.5 py-1.5 text-left text-sm text-ink-soft transition-colors duration-200 hover:bg-primary-light hover:text-ink"

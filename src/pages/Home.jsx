@@ -13,7 +13,10 @@ import Icon from "../components/Icon"
 import { btnOutline, btnDanger, btnSm, btnPrimary, pageTitle } from "../components/ui"
 
 export default function Home() {
-  const { tips, categories, tags, categoryMap, tagMap, deleteTip, updateTip, restoreTip } = useApp()
+  const {
+    tips, categories, tags, categoryMap, tagMap,
+    deleteTip, updateTip, restoreTip, markUsed, undoLastUse,
+  } = useApp()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const activeCat = searchParams.get("cat") || ""
@@ -31,7 +34,9 @@ export default function Home() {
   const [notice, setNotice] = useState(() =>
     location.state?.deletedId ? "已移入回收站，可点击撤销" : ""
   )
-  const [undoId, setUndoId] = useState(location.state?.deletedId || null)
+  const [undoAction, setUndoAction] = useState(() =>
+    location.state?.deletedId ? { type: "delete", id: location.state.deletedId } : null
+  )
   const [selectMode, setSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState([])
   const [batchCat, setBatchCat] = useState("")
@@ -41,15 +46,27 @@ export default function Home() {
 
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => { setNotice(""); setUndoId(null) }, 4000)
+    const timer = setTimeout(() => { setNotice(""); setUndoAction(null) }, 4000)
     return () => clearTimeout(timer)
-  }, [notice])
+  }, [notice, undoAction])
 
-  const handleUndoDelete = () => {
-    if (!undoId) return
-    restoreTip(undoId)
-    setUndoId(null)
-    setNotice("已恢复技巧")
+  const handleUndo = () => {
+    if (!undoAction) return
+    if (undoAction.type === "use") {
+      undoLastUse(undoAction.id)
+      setNotice("已撤销使用记录")
+    } else {
+      restoreTip(undoAction.id)
+      setNotice("已恢复技巧")
+    }
+    setUndoAction(null)
+  }
+
+  // 在首页直接记录一次使用，并保留撤销入口
+  const handleQuickUse = (tip) => {
+    markUsed(tip.id)
+    setUndoAction({ type: "use", id: tip.id })
+    setNotice(`已记录「${tip.title}」的使用`)
   }
 
   const filtered = useMemo(() => {
@@ -248,7 +265,7 @@ export default function Home() {
         <span className="hand-underline">生活小技巧</span>
       </h1>
 
-      {!hasFilters && !selectMode && <DailyTip />}
+      {!hasFilters && !selectMode && <DailyTip onUse={handleQuickUse} />}
 
       {!hasFilters && !selectMode && recentTips.length > 0 && (
         <section
@@ -339,8 +356,8 @@ export default function Home() {
           className="mb-4 flex flex-wrap items-center gap-3 rounded-sketch border-2 border-primary bg-primary-light px-4 py-2.5 text-sm text-ink"
         >
           <span>{notice}</span>
-          {undoId && (
-            <button type="button" className="font-display text-primary hover:underline" onClick={handleUndoDelete}>
+          {undoAction && (
+            <button type="button" className="font-display text-primary hover:underline" onClick={handleUndo}>
               撤销
             </button>
           )}
@@ -443,6 +460,7 @@ export default function Home() {
               search={search}
               showActions={!selectMode}
               onDelete={setDeleteId}
+              onUse={handleQuickUse}
               selectable={selectMode}
               selected={selectedIds.includes(tip.id)}
               onSelect={toggleSelect}
@@ -467,7 +485,7 @@ export default function Home() {
           onConfirm={() => {
             deleteTip(deleteId)
             setDeleteId(null)
-            setUndoId(deleteId)
+            setUndoAction({ type: "delete", id: deleteId })
             setNotice("已移入回收站，可点击撤销")
           }}
           onCancel={() => setDeleteId(null)}

@@ -120,6 +120,36 @@ describe("Home 回收站", () => {
   })
 })
 
+describe("Home 快捷记录使用", () => {
+  it("可在卡片菜单记录使用并撤销", () => {
+    renderHome()
+
+    const card = within(cardGrid()).getByText("柠檬除水垢").closest(".tip-card")
+    fireEvent.click(within(card).getByRole("button", { name: "更多操作" }))
+    fireEvent.click(within(card).getByRole("button", { name: "今天用到了" }))
+
+    const stored = JSON.parse(localStorage.getItem("ls_tips"))
+    expect(stored.find((t) => t.id === "tip-1").usageCount).toBe(1)
+    expect(screen.getByRole("status")).toHaveTextContent("已记录「柠檬除水垢」的使用")
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }))
+
+    const undone = JSON.parse(localStorage.getItem("ls_tips"))
+    expect(undone.find((t) => t.id === "tip-1").usageCount).toBe(0)
+    expect(screen.getByRole("status")).toHaveTextContent("已撤销使用记录")
+  })
+
+  it("每日推荐可直接记录使用", () => {
+    renderHome()
+
+    fireEvent.click(screen.getByRole("button", { name: /今天用到了/ }))
+
+    const stored = JSON.parse(localStorage.getItem("ls_tips"))
+    expect(stored.find((t) => t.id === "tip-1").usageCount).toBe(1)
+    expect(screen.getByText("· 已用过 1 次")).toBeInTheDocument()
+  })
+})
+
 describe("Home 最常用排序", () => {
   it("按使用次数降序排列并展示次数", () => {
     localStorage.setItem(
