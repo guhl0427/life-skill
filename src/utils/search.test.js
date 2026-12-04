@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { getKeywords, getSnippet, matchesTip, splitByKeywords } from "./search"
+import {
+  getKeywords,
+  getMatchExcerpt,
+  getSnippet,
+  matchesTip,
+  splitByKeywords,
+} from "./search"
 
 const categoryMap = new Map([["cat-1", { id: "cat-1", name: "清洁妙招" }]])
 const tagMap = new Map([["tag-1", { id: "tag-1", name: "省钱" }]])
@@ -18,11 +24,58 @@ describe("getKeywords", () => {
   })
 })
 
+const richTip = {
+  id: "tip-2",
+  title: "厨房去油",
+  content: "适用于灶台和墙面",
+  steps: ["撒上小苏打静置十分钟", "用湿布擦净"],
+  materials: ["小苏打", "白醋"],
+  notes: "避免使用钢丝球",
+  scenario: "厨房重油污",
+  duration: "10 分钟",
+  difficulty: "简单",
+  categoryId: "cat-1",
+  tagIds: ["tag-1"],
+}
+
 describe("matchesTip", () => {
   it("多个关键词需要全部命中，且可跨标题、分类和标签匹配", () => {
     expect(matchesTip(tip, "厨房 省钱", categoryMap, tagMap)).toBe(true)
     expect(matchesTip(tip, "清洁妙招", categoryMap, tagMap)).toBe(true)
     expect(matchesTip(tip, "厨房 环保", categoryMap, tagMap)).toBe(false)
+  })
+
+  it("可以搜索到仅出现在步骤中的关键词", () => {
+    expect(matchesTip(richTip, "静置十分钟", categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(richTip, "不存在的步骤", categoryMap, tagMap)).toBe(false)
+  })
+})
+
+describe("getMatchExcerpt", () => {
+  it("正文命中时展示正文摘要且不带字段名", () => {
+    const excerpt = getMatchExcerpt(richTip, "灶台", categoryMap, tagMap)
+
+    expect(excerpt.label).toBe("")
+    expect(excerpt.text).toContain("灶台")
+  })
+
+  it("正文未命中时展示命中步骤并标注字段", () => {
+    const excerpt = getMatchExcerpt(richTip, "静置", categoryMap, tagMap)
+
+    expect(excerpt.label).toBe("步骤")
+    expect(excerpt.text).toContain("静置")
+  })
+
+  it("仅标签命中时展示标签字段", () => {
+    const excerpt = getMatchExcerpt(tip, "省钱", categoryMap, tagMap)
+
+    expect(excerpt.label).toBe("标签")
+    expect(excerpt.text).toBe("省钱")
+  })
+
+  it("没有命中任何字段时返回 null", () => {
+    expect(getMatchExcerpt(tip, "不存在", categoryMap, tagMap)).toBeNull()
+    expect(getMatchExcerpt(tip, "  ", categoryMap, tagMap)).toBeNull()
   })
 })
 
