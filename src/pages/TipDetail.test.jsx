@@ -164,6 +164,20 @@ describe("TipDetail 使用记录与撤销", () => {
   })
 })
 
+describe("TipDetail 创建副本", () => {
+  it("以当前技巧为模板创建副本并跳转到副本详情", () => {
+    renderDetail("tip-1")
+
+    fireEvent.click(screen.getByRole("button", { name: "创建副本" }))
+
+    expect(screen.getByRole("heading", { name: "柠檬除水垢（副本）" })).toBeInTheDocument()
+    const stored = JSON.parse(localStorage.getItem("ls_tips"))
+    const copies = stored.filter((t) => t.title.startsWith("柠檬除水垢"))
+    expect(copies).toHaveLength(2)
+    expect(copies.find((t) => t.id === "tip-1").starred).toBe(true)
+  })
+})
+
 describe("TipDetail 最近浏览", () => {
   it("打开详情页时记录到最近浏览", async () => {
     renderDetail("tip-2")
