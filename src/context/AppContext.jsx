@@ -22,6 +22,14 @@ function mergeSeedItems(current, seeds) {
 
 const SEED_TIP_IDS = new Set(seedTips.map((tip) => tip.id))
 
+const TITLE_MAX_LENGTH = 60
+const COPY_SUFFIX = "（副本）"
+
+// 副本标题加上后缀，超出长度限制时截断原标题
+function buildCopyTitle(title) {
+  return (title || "").slice(0, TITLE_MAX_LENGTH - COPY_SUFFIX.length) + COPY_SUFFIX
+}
+
 export function AppProvider({ children }) {
   const [tips, setTips] = useLocalStorage("ls_tips", seedTips)
   const [categories, setCategories] = useLocalStorage("ls_categories", seedCategories)
@@ -75,6 +83,31 @@ export function AppProvider({ children }) {
       ...prev,
     ])
   }, [setTips])
+
+  // 以已有技巧为模板创建副本，重置收藏、置顶与使用记录
+  const duplicateTip = useCallback((id) => {
+    const source = tips.find((t) => t.id === id && !t.deletedAt)
+    if (!source) return null
+    const now = Date.now()
+    const created = {
+      ...source,
+      id: genId(),
+      title: buildCopyTitle(source.title),
+      tagIds: [...(source.tagIds || [])],
+      materials: [...(source.materials || [])],
+      steps: [...(source.steps || [])],
+      starred: false,
+      pinned: false,
+      usageCount: 0,
+      lastUsedAt: null,
+      usageLog: [],
+      deletedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    }
+    setTips((prev) => [created, ...prev])
+    return created.id
+  }, [tips, setTips])
 
   const updateTip = useCallback((id, updates) => {
     setTips((prev) =>
@@ -226,7 +259,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider
       value={{
         tips, categories, tags, categoryMap, tagMap,
-        addTip, updateTip, deleteTip, restoreTip, restoreAllTips, purgeTip, emptyTrash,
+        addTip, duplicateTip, updateTip, deleteTip, restoreTip, restoreAllTips, purgeTip, emptyTrash,
         getTip, toggleStar, togglePin, markUsed, undoLastUse,
         addCategory, updateCategory, deleteCategory, mergeCategories,
         addTag, updateTag, deleteTag, mergeTags, importData,

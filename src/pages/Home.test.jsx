@@ -150,6 +150,23 @@ describe("Home 快捷记录使用", () => {
   })
 })
 
+describe("Home 创建副本", () => {
+  it("可从卡片菜单创建副本并进入副本详情", () => {
+    renderHomeWithDetail()
+
+    const card = within(cardGrid()).getByText("柠檬除水垢").closest(".tip-card")
+    fireEvent.click(within(card).getByRole("button", { name: "更多操作" }))
+    fireEvent.click(within(card).getByRole("button", { name: "创建副本" }))
+
+    expect(screen.getByText("技巧详情页")).toBeInTheDocument()
+    const stored = JSON.parse(localStorage.getItem("ls_tips"))
+    const copy = stored.find((t) => t.title === "柠檬除水垢（副本）")
+    expect(copy).toBeTruthy()
+    expect(copy.starred).toBe(false)
+    expect(copy.usageCount).toBe(0)
+  })
+})
+
 describe("Home 最常用排序", () => {
   it("按使用次数降序排列并展示次数", () => {
     localStorage.setItem(

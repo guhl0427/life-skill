@@ -37,7 +37,7 @@ async function copyToClipboard(text) {
 
 export default function TipDetail() {
   const { id } = useParams()
-  const { tips, getTip, categoryMap, tagMap, toggleStar, deleteTip, markUsed, undoLastUse } = useApp()
+  const { tips, getTip, categoryMap, tagMap, toggleStar, deleteTip, markUsed, undoLastUse, duplicateTip } = useApp()
   const navigate = useNavigate()
   const [showDelete, setShowDelete] = useState(false)
   const [copyState, setCopyState] = useState("idle")
@@ -82,6 +82,12 @@ export default function TipDetail() {
   const handleBack = () => {
     if (window.history.state?.idx > 0) navigate(-1)
     else navigate("/")
+  }
+
+  // 以当前技巧为模板创建副本，并进入副本详情继续修改
+  const handleDuplicate = () => {
+    const newId = duplicateTip(id)
+    if (newId) navigate("/tips/" + newId)
   }
 
   const handleCopy = async () => {
@@ -271,6 +277,12 @@ export default function TipDetail() {
             编辑
           </Link>
           <div className="flex flex-wrap gap-3 max-md:w-full">
+            <button
+              className={`${btnOutline} max-md:flex-1`}
+              onClick={handleDuplicate}
+            >
+              创建副本
+            </button>
             <button
               className={`${btnOutline} max-md:flex-1`}
               onClick={() => setShowShare(true)}
