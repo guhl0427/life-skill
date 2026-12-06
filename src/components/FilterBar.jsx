@@ -18,6 +18,8 @@ export default function FilterBar({
   onCatChange,
   activeStarred,
   onStarredChange,
+  pinned,
+  onPinnedChange,
   activeTags,
   tagMode = "all",
   onTagModeChange,
@@ -40,7 +42,7 @@ export default function FilterBar({
   const barRef = useRef(null)
   const tagButtonRef = useRef(null)
   const tagPanelRef = useRef(null)
-  const isAll = !activeCat && !activeStarred && activeTags.length === 0 && !untagged && !uncategorized && !search
+  const isAll = !activeCat && !activeStarred && !pinned && activeTags.length === 0 && !untagged && !uncategorized && !search
 
   // 吸附到顶部时切换为单行 + 横向滚动
   useEffect(() => {
@@ -147,6 +149,14 @@ export default function FilterBar({
             aria-pressed={!!activeStarred}
           >
             ⭐ 已收藏
+          </button>
+          <button
+            type="button"
+            className={`${chipBase} ${pinned ? chipActive : chipIdle}`}
+            onClick={() => onPinnedChange?.()}
+            aria-pressed={!!pinned}
+          >
+            📌 置顶
           </button>
           <button
             type="button"

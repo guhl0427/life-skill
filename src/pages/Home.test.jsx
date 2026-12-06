@@ -564,3 +564,48 @@ describe("Home 导出 Markdown", () => {
     expect(downloadTipsMarkdown).not.toHaveBeenCalled()
   })
 })
+
+describe("Home 置顶筛选", () => {
+  it("可只看置顶技巧，并通过全部恢复", () => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "pinned-tip",
+          title: "置顶技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          pinned: true,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+        {
+          id: "normal-tip",
+          title: "普通技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          pinned: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+    renderHome()
+
+    expect(screen.getByText("普通技巧")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "📌 置顶" }))
+
+    expect(screen.getByText("置顶技巧")).toBeInTheDocument()
+    expect(screen.queryByText("普通技巧")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "📌 置顶" })).toHaveAttribute("aria-pressed", "true")
+
+    fireEvent.click(screen.getByRole("button", { name: "全部" }))
+
+    expect(screen.getByText("普通技巧")).toBeInTheDocument()
+  })
+})
