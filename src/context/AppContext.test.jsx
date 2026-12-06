@@ -155,6 +155,40 @@ describe("AppProvider", () => {
     expect(after.lastUsedAt).toBe(after.usageLog[0])
   })
 
+  it("以已有技巧为模板创建副本并重置收藏与使用状态", () => {
+    renderApp()
+    const source = api.tips.find((t) => t.id === "tip-1")
+
+    let copyId
+    act(() => { copyId = api.duplicateTip("tip-1") })
+
+    expect(copyId).toBeTruthy()
+    expect(copyId).not.toBe("tip-1")
+    const copy = api.tips.find((t) => t.id === copyId)
+    expect(copy.title).toBe(source.title + "（副本）")
+    expect(copy.content).toBe(source.content)
+    expect(copy.categoryId).toBe(source.categoryId)
+    expect(copy.tagIds).toEqual(source.tagIds)
+    expect(copy.starred).toBe(false)
+    expect(copy.pinned).toBeFalsy()
+    expect(copy.usageCount).toBe(0)
+    expect(copy.lastUsedAt).toBeNull()
+    expect(copy.usageLog).toEqual([])
+    // 原技巧保持不变
+    expect(api.tips.find((t) => t.id === "tip-1")).toEqual(source)
+  })
+
+  it("复制不存在的技巧时不创建副本", () => {
+    renderApp()
+    const before = api.tips.length
+
+    let copyId
+    act(() => { copyId = api.duplicateTip("not-exist") })
+
+    expect(copyId).toBeNull()
+    expect(api.tips).toHaveLength(before)
+  })
+
   it("新建分类与标签时返回带 id 的对象", () => {
     renderApp()
 
