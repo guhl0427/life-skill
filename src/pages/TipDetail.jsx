@@ -37,7 +37,7 @@ async function copyToClipboard(text) {
 
 export default function TipDetail() {
   const { id } = useParams()
-  const { tips, getTip, categoryMap, tagMap, toggleStar, deleteTip, markUsed, undoLastUse, duplicateTip } = useApp()
+  const { tips, getTip, categoryMap, tagMap, toggleStar, togglePin, deleteTip, markUsed, undoLastUse, duplicateTip } = useApp()
   const navigate = useNavigate()
   const [showDelete, setShowDelete] = useState(false)
   const [copyState, setCopyState] = useState("idle")
@@ -218,6 +218,13 @@ export default function TipDetail() {
         )}
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button
+            className={`${btnOutline} ${btnSm}`}
+            onClick={() => togglePin(id)}
+            aria-pressed={!!tip.pinned}
+          >
+            {tip.pinned ? "📌 已置顶" : "📌 置顶"}
+          </button>
           <button className={`${btnOutline} ${btnSm}`} onClick={() => markUsed(id)}>
             ✅ 今天用到了
           </button>
