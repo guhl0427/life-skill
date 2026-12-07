@@ -196,3 +196,21 @@ describe("TipDetail 最近浏览", () => {
     })
   })
 })
+
+describe("TipDetail 置顶", () => {
+  it("可在详情页切换置顶状态", () => {
+    renderDetail("tip-1")
+
+    const pinButton = screen.getByRole("button", { name: "📌 置顶" })
+    expect(pinButton).toHaveAttribute("aria-pressed", "false")
+
+    fireEvent.click(pinButton)
+
+    expect(screen.getByRole("button", { name: "📌 已置顶" })).toHaveAttribute("aria-pressed", "true")
+    expect(JSON.parse(localStorage.getItem("ls_tips")).find((t) => t.id === "tip-1").pinned).toBe(true)
+
+    fireEvent.click(screen.getByRole("button", { name: "📌 已置顶" }))
+
+    expect(JSON.parse(localStorage.getItem("ls_tips")).find((t) => t.id === "tip-1").pinned).toBe(false)
+  })
+})
