@@ -218,3 +218,41 @@ describe("Stats 连续活跃", () => {
     expect(screen.getByText("历史最长 3 天")).toBeInTheDocument()
   })
 })
+
+describe("Stats 使用状态入口", () => {
+  it("提供从未使用技巧的筛选入口", () => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "used",
+          title: "用过",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 2,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: "never",
+          title: "没用过",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 0,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+      ])
+    )
+
+    renderStats()
+
+    const link = screen.getByRole("link", { name: /从未使用技巧/ })
+    expect(link).toHaveAttribute("href", "/?usage=never")
+    expect(link).toHaveTextContent("1")
+  })
+})

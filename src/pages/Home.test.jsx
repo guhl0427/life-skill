@@ -609,3 +609,60 @@ describe("Home 置顶筛选", () => {
     expect(screen.getByText("普通技巧")).toBeInTheDocument()
   })
 })
+
+describe("Home 使用状态筛选", () => {
+  beforeEach(() => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "never-tip",
+          title: "还没试过",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 0,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+        {
+          id: "used-tip",
+          title: "已经用过",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 2,
+          lastUsedAt: 10,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+  })
+
+  it("通过链接直接筛选从未使用的技巧", () => {
+    renderHome(["/?usage=never"])
+
+    const grid = cardGrid()
+    expect(within(grid).getByText("还没试过")).toBeInTheDocument()
+    expect(within(grid).queryByText("已经用过")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "🌱 未用过" })).toHaveAttribute("aria-pressed", "true")
+  })
+
+  it("点击未用过可切换筛选，并通过全部恢复", () => {
+    renderHome()
+
+    fireEvent.click(screen.getByRole("button", { name: "🌱 未用过" }))
+
+    expect(within(cardGrid()).getByText("还没试过")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("已经用过")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "🌱 未用过" })).toHaveAttribute("aria-pressed", "true")
+
+    fireEvent.click(screen.getByRole("button", { name: "全部" }))
+
+    expect(within(cardGrid()).getByText("已经用过")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "🌱 未用过" })).toHaveAttribute("aria-pressed", "false")
+  })
+})
