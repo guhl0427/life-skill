@@ -29,6 +29,7 @@ export default function Home() {
   )
   const tagMode = searchParams.get("tagMode") === "any" ? "any" : "all"
   const untaggedOnly = searchParams.get("untagged") === "1"
+  const neverUsedOnly = searchParams.get("usage") === "never"
   const sortParam = searchParams.get("sort")
   const sort = ["newest", "oldest", "title", "updated", "most", "least"].includes(sortParam) ? sortParam : "newest"
   const [deleteId, setDeleteId] = useState(null)
@@ -84,6 +85,7 @@ export default function Home() {
       )
     }
     if (untaggedOnly) result = result.filter((t) => !(t.tagIds || []).length)
+    if (neverUsedOnly) result = result.filter((t) => !(t.usageCount || 0))
     if (search) {
       result = result.filter((t) => matchesTip(t, search, categoryMap, tagMap))
     }
@@ -96,7 +98,7 @@ export default function Home() {
     // 置顶的技巧始终排在最前，其余保持当前排序
     result.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
     return result
-  }, [tips, activeCat, activeTags, tagMode, untaggedOnly, search, sort, activeStarred, pinnedOnly, categoryMap, tagMap])
+  }, [tips, activeCat, activeTags, tagMode, untaggedOnly, neverUsedOnly, search, sort, activeStarred, pinnedOnly, categoryMap, tagMap])
 
   // 最近浏览按记录顺序取出仍存在的技巧，过滤已删除或已失效的条目
   const recentTips = useMemo(
@@ -113,7 +115,7 @@ export default function Home() {
   }
 
   // 筛选条件变化时清空选中项，避免误删看不见的技巧
-  const selectionKey = [activeCat, activeTags.join(","), tagMode, untaggedOnly, activeStarred, pinnedOnly, search].join("|")
+  const selectionKey = [activeCat, activeTags.join(","), tagMode, untaggedOnly, activeStarred, pinnedOnly, neverUsedOnly, search].join("|")
   const [selectionFilter, setSelectionFilter] = useState(selectionKey)
   if (selectionFilter !== selectionKey) {
     setSelectionFilter(selectionKey)
@@ -131,6 +133,14 @@ export default function Home() {
     const params = new URLSearchParams(searchParams)
     if (pinnedOnly) params.delete("pinned")
     else params.set("pinned", "1")
+    setSearchParams(params)
+  }
+
+  // 切换“从未使用”筛选，便于集中复习还没实践过的技巧
+  const handleUsageChange = () => {
+    const params = new URLSearchParams(searchParams)
+    if (neverUsedOnly) params.delete("usage")
+    else params.set("usage", "never")
     setSearchParams(params)
   }
 
@@ -185,6 +195,7 @@ export default function Home() {
     params.delete("tag")
     params.delete("tagMode")
     params.delete("untagged")
+    params.delete("usage")
     params.delete("q")
     setSearchParams(params)
   }
@@ -197,7 +208,7 @@ export default function Home() {
 
   const handleResetAll = () => {
     const params = new URLSearchParams(searchParams)
-    ;["cat", "starred", "pinned", "tag", "tagMode", "untagged", "q"].forEach((key) => params.delete(key))
+    ;["cat", "starred", "pinned", "tag", "tagMode", "untagged", "usage", "q"].forEach((key) => params.delete(key))
     setSearchParams(params)
   }
 
@@ -267,7 +278,7 @@ export default function Home() {
     setNotice(`已导出 ${filtered.length} 条技巧为 Markdown`)
   }
 
-  const hasFilters = Boolean(search || activeCat || activeStarred || pinnedOnly || activeTags.length || untaggedOnly)
+  const hasFilters = Boolean(search || activeCat || activeStarred || pinnedOnly || neverUsedOnly || activeTags.length || untaggedOnly)
 
   return (
     <div>
@@ -319,6 +330,8 @@ export default function Home() {
         onStarredChange={handleStarredChange}
         pinned={pinnedOnly}
         onPinnedChange={handlePinnedChange}
+        neverUsed={neverUsedOnly}
+        onNeverUsedChange={handleUsageChange}
         activeTags={activeTags}
         tagMode={tagMode}
         onTagModeChange={handleTagModeChange}

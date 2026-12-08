@@ -317,6 +317,13 @@ export default function Stats() {
           <span className="font-display text-lg tabular-nums text-primary">{stats.untagged}</span>
         </Link>
         <Link
+          to="/?usage=never"
+          className="flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-ink transition-colors duration-200 hover:border-primary"
+        >
+          <span className="text-[13px] text-ink-soft">🌱 从未使用技巧</span>
+          <span className="font-display text-lg tabular-nums text-primary">{stats.neverUsed}</span>
+        </Link>
+        <Link
           to="/categories"
           className="flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-ink transition-colors duration-200 hover:border-primary"
         >
