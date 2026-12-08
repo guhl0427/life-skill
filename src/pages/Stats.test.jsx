@@ -219,6 +219,73 @@ describe("Stats 连续活跃", () => {
   })
 })
 
+describe("Stats 近 5 周活跃热力图", () => {
+  it("汇总近 5 周新增与使用次数并展示热力图", () => {
+    const now = Date.now()
+    const day = 24 * 60 * 60 * 1000
+
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "new-today",
+          title: "今天新增并使用",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 1,
+          lastUsedAt: now,
+          usageLog: [now],
+          createdAt: now,
+          updatedAt: now,
+        },
+        {
+          id: "old-used-today",
+          title: "很久以前创建",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 1,
+          lastUsedAt: now,
+          usageLog: [now],
+          createdAt: now - 40 * day,
+          updatedAt: now,
+        },
+      ])
+    )
+
+    renderStats()
+
+    expect(screen.getByRole("img", { name: /近 5 周活跃热力图/ })).toBeInTheDocument()
+    expect(screen.getByText("近 5 周新增 1 条 · 使用 2 次")).toBeInTheDocument()
+    expect(screen.getByText("活跃 1 天")).toBeInTheDocument()
+  })
+
+  it("近 5 周没有活动时给出提示", () => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "old-tip",
+          title: "很久以前",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: Date.now() - 60 * 24 * 60 * 60 * 1000,
+          updatedAt: Date.now() - 60 * 24 * 60 * 60 * 1000,
+        },
+      ])
+    )
+
+    renderStats()
+
+    expect(screen.getByText("近 5 周还没有新增或使用记录。")).toBeInTheDocument()
+  })
+})
+
 describe("Stats 使用状态入口", () => {
   it("提供从未使用技巧的筛选入口", () => {
     localStorage.setItem(
@@ -256,3 +323,4 @@ describe("Stats 使用状态入口", () => {
     expect(link).toHaveTextContent("1")
   })
 })
+

@@ -69,6 +69,70 @@ export function buildWeekActivity(tips, now = Date.now(), days = 7) {
   return { days: buckets, createdTotal, usedTotal, activeDays }
 }
 
+// 活跃强度分档，用于热力图的色阶
+function activityLevel(total) {
+  if (total <= 0) return 0
+  if (total === 1) return 1
+  if (total === 2) return 2
+  if (total <= 4) return 3
+  return 4
+}
+
+// 生成近 weeks 周的活跃热力图，按周一对齐，未来日期以 future 占位
+export function buildActivityHeatmap(tips, now = Date.now(), weeks = 5) {
+  const anchor = new Date(now)
+  const today = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())
+  const todayOrdinal = dayOrdinal(today.getTime())
+  const weekday = (today.getDay() + 6) % 7
+  const startOrdinal = todayOrdinal - weekday - (weeks - 1) * 7
+
+  const counts = new Map()
+  const add = (ts, field) => {
+    const key = dayKey(ts)
+    const entry = counts.get(key) || { created: 0, used: 0 }
+    entry[field] += 1
+    counts.set(key, entry)
+  }
+
+  for (const tip of tips) {
+    if (tip.deletedAt) continue
+    if (typeof tip.createdAt === "number" && tip.createdAt > 0) add(tip.createdAt, "created")
+    for (const ts of usageTimestamps(tip)) add(ts, "used")
+  }
+
+  const days = []
+  for (let index = 0; index < weeks * 7; index++) {
+    const ordinal = startOrdinal + index
+    const utc = new Date(ordinal * 86400000)
+    const local = new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate())
+    const bucket = counts.get(dayKey(local.getTime())) || { created: 0, used: 0 }
+    const future = ordinal > todayOrdinal
+    const total = future ? 0 : bucket.created + bucket.used
+    days.push({
+      key: dayKey(local.getTime()),
+      label: formatMonthDay(local.getTime()),
+      weekday: index % 7,
+      today: ordinal === todayOrdinal,
+      future,
+      created: future ? 0 : bucket.created,
+      used: future ? 0 : bucket.used,
+      total,
+      level: activityLevel(total),
+    })
+  }
+
+  let createdTotal = 0
+  let usedTotal = 0
+  let activeDays = 0
+  for (const day of days) {
+    createdTotal += day.created
+    usedTotal += day.used
+    if (day.total > 0) activeDays += 1
+  }
+
+  return { days, weeks, createdTotal, usedTotal, activeDays }
+}
+
 // 汇总出现过新增或使用记录的本地日期序号，已删除的技巧不计入
 function activityOrdinals(tips) {
   const ordinals = new Set()

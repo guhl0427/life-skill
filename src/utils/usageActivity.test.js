@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   appendUsageLog,
+  buildActivityHeatmap,
   buildActivityStreak,
   buildUsageHistory,
   buildWeekActivity,
@@ -71,6 +72,64 @@ describe("buildWeekActivity", () => {
     expect(week.createdTotal).toBe(0)
     expect(week.usedTotal).toBe(0)
     expect(week.activeDays).toBe(0)
+  })
+})
+
+describe("buildActivityHeatmap", () => {
+  it("按周一对齐生成近 5 周日期，并用 future 标记未来日期", () => {
+    const heatmap = buildActivityHeatmap([], now)
+
+    expect(heatmap.days).toHaveLength(35)
+    expect(heatmap.days[0]).toMatchObject({ label: "11/02", weekday: 0, future: false })
+    expect(heatmap.days[34]).toMatchObject({ label: "12/06", weekday: 6, future: true })
+    expect(heatmap.days.filter((day) => day.future)).toHaveLength(5)
+    expect(heatmap.days.find((day) => day.today)?.label).toBe("12/01")
+    expect(heatmap.createdTotal).toBe(0)
+    expect(heatmap.usedTotal).toBe(0)
+    expect(heatmap.activeDays).toBe(0)
+  })
+
+  it("汇总窗口内的新增与使用次数并计算活跃强度", () => {
+    const tips = [
+      { id: "a", createdAt: at(11, 2, 8), usageLog: [at(11, 2, 9)] },
+      { id: "b", createdAt: at(12, 1, 8), usageLog: [at(11, 30, 10), at(12, 1, 9), at(12, 1, 10)] },
+      { id: "c", createdAt: at(10, 1), usageLog: [at(11, 29)] },
+      { id: "d", createdAt: at(11, 28), usageLog: [at(11, 28)], deletedAt: at(12, 1) },
+    ]
+
+    const heatmap = buildActivityHeatmap(tips, now)
+    const day = (label) => heatmap.days.find((item) => item.label === label)
+
+    expect(day("11/02")).toMatchObject({ created: 1, used: 1, total: 2, level: 2 })
+    expect(day("11/28")).toMatchObject({ created: 0, used: 0, total: 0, level: 0 })
+    expect(day("11/29")).toMatchObject({ created: 0, used: 1, total: 1, level: 1 })
+    expect(day("11/30")).toMatchObject({ created: 0, used: 1, total: 1, level: 1 })
+    expect(day("12/01")).toMatchObject({ created: 1, used: 2, total: 3, level: 3 })
+    expect(heatmap.createdTotal).toBe(2)
+    expect(heatmap.usedTotal).toBe(5)
+    expect(heatmap.activeDays).toBe(4)
+  })
+
+  it("活跃强度按当天次数继续分档", () => {
+    const tips = [
+      { id: "a", usageLog: Array.from({ length: 5 }, (_, index) => at(11, 26, 8 + index)) },
+    ]
+
+    const heatmap = buildActivityHeatmap(tips, now)
+
+    expect(heatmap.days.find((day) => day.label === "11/26")?.level).toBe(4)
+  })
+
+  it("兼容只有 lastUsedAt 的旧数据并忽略无效记录", () => {
+    const tips = [
+      { id: "a", createdAt: at(11, 1), lastUsedAt: at(12, 1) },
+      { id: "b", usageLog: [at(12, 1), null, 0] },
+    ]
+
+    const heatmap = buildActivityHeatmap(tips, now)
+
+    expect(heatmap.usedTotal).toBe(2)
+    expect(heatmap.days.find((day) => day.today)?.used).toBe(2)
   })
 })
 

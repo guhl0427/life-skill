@@ -3,7 +3,17 @@ import { Link } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import { pageTitle, btnPrimary } from "../components/ui"
 import { formatDate } from "../utils/format"
-import { buildActivityStreak, buildWeekActivity } from "../utils/usageActivity"
+import { buildActivityHeatmap, buildActivityStreak, buildWeekActivity } from "../utils/usageActivity"
+
+const HEAT_WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"]
+const HEAT_LEVEL_CLASS = [
+  "border border-line-soft bg-paper-deep",
+  "bg-primary/20",
+  "bg-primary/40",
+  "bg-primary/70",
+  "bg-primary",
+]
+const HEAT_CELL = "h-[13px] w-[13px] rounded-[3px] transition-transform duration-150 hover:scale-110"
 
 export default function Stats() {
   const { tips, categories, tags } = useApp()
@@ -81,12 +91,13 @@ export default function Stats() {
       ...week.days.map((day) => Math.max(day.created, day.used))
     )
     const streak = buildActivityStreak(active)
+    const heatmap = buildActivityHeatmap(active)
 
     return {
       total, starred, usedCats, unusedCats, uncategorizedStat,
       tagCounts, untagged, trashedCount,
       totalUsage, usedTips, neverUsed, topUsed, staleTips,
-      week, weekMax, streak,
+      week, weekMax, streak, heatmap,
     }
   }, [tips, categories, tags])
 
@@ -201,6 +212,59 @@ export default function Stats() {
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[2px] bg-accent" />
             使用
           </span>
+        </div>
+      </div>
+
+      <h2 className="mb-4 font-display text-lg text-ink">近 5 周活跃</h2>
+      <div className="mb-8 rounded-sketch-lg border-2 border-line bg-card p-4 shadow-ink max-[480px]:p-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className="text-sm text-ink-soft">
+            近 5 周新增 {stats.heatmap.createdTotal} 条 · 使用 {stats.heatmap.usedTotal} 次
+          </p>
+          <p className="text-xs tabular-nums text-ink-faint">活跃 {stats.heatmap.activeDays} 天</p>
+        </div>
+        {stats.heatmap.createdTotal + stats.heatmap.usedTotal === 0 && (
+          <p className="mb-3 text-xs text-ink-faint">近 5 周还没有新增或使用记录。</p>
+        )}
+        <div className="flex items-start gap-2 overflow-x-auto">
+          <div
+            aria-hidden="true"
+            className="grid shrink-0 grid-rows-[repeat(7,13px)] gap-[3px]"
+          >
+            {HEAT_WEEKDAYS.map((label) => (
+              <span key={label} className="flex items-center text-[10px] leading-none text-ink-faint">
+                {label}
+              </span>
+            ))}
+          </div>
+          <div
+            role="img"
+            aria-label={`近 5 周活跃热力图：新增 ${stats.heatmap.createdTotal} 条，使用 ${stats.heatmap.usedTotal} 次，活跃 ${stats.heatmap.activeDays} 天`}
+            className="grid grid-flow-col grid-rows-[repeat(7,13px)] gap-[3px]"
+          >
+            {stats.heatmap.days.map((day) =>
+              day.future ? (
+                <span key={day.key} aria-hidden="true" className={HEAT_CELL} />
+              ) : (
+                <span
+                  key={day.key}
+                  title={`${day.label}：新增 ${day.created} 条，使用 ${day.used} 次`}
+                  className={`${HEAT_CELL} ${HEAT_LEVEL_CLASS[day.level]}${day.today ? " ring-1 ring-primary/70" : ""}`}
+                />
+              )
+            )}
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 text-[11px] text-ink-faint">
+          <span>少</span>
+          {HEAT_LEVEL_CLASS.map((cls, level) => (
+            <span
+              key={level}
+              aria-hidden="true"
+              className={`h-2.5 w-2.5 rounded-[2px] ${cls}`}
+            />
+          ))}
+          <span>多</span>
         </div>
       </div>
 
