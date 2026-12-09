@@ -145,7 +145,8 @@ describe("Home 快捷记录使用", () => {
     fireEvent.click(screen.getByRole("button", { name: /今天用到了/ }))
 
     const stored = JSON.parse(localStorage.getItem("ls_tips"))
-    expect(stored.find((t) => t.id === "tip-1").usageCount).toBe(1)
+    const used = stored.filter((tip) => (tip.usageCount || 0) === 1)
+    expect(used).toHaveLength(1)
     expect(screen.getByText("· 已用过 1 次")).toBeInTheDocument()
   })
 })

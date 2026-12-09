@@ -1,24 +1,22 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { useApp } from "../context/useApp"
+import { nextReviewTip, pickDailyTip } from "../utils/dailyPick"
 import { btnPrimary, btnOutline, btnSm } from "./ui"
 
 export default function DailyTip({ onUse }) {
   const { tips, categoryMap } = useApp()
   const active = useMemo(() => tips.filter((tip) => !tip.deletedAt), [tips])
-  const [pickId, setPickId] = useState(() => active[0]?.id || null)
-  const tip = active.find((item) => item.id === pickId) || active[0]
+  const [pickId, setPickId] = useState(() => pickDailyTip(active)?.id || null)
+  const tip = active.find((item) => item.id === pickId) || pickDailyTip(active) || active[0]
 
   if (!tip) return null
   const category = categoryMap.get(tip.categoryId)
 
-  const shuffle = () => {
-    if (active.length < 2) return
-    let next = tip
-    while (next.id === tip.id) {
-      next = active[Math.floor(Math.random() * active.length)]
-    }
-    setPickId(next.id)
+  // 按复习优先级切换下一条，优先展示还没用过或最久没用的技巧
+  const handleNext = () => {
+    const next = nextReviewTip(active, tip.id)
+    if (next && next.id !== tip.id) setPickId(next.id)
   }
 
   return (
@@ -49,7 +47,13 @@ export default function DailyTip({ onUse }) {
         >
           ✅ 今天用到了
         </button>
-        <button type="button" className={`${btnOutline} ${btnSm}`} onClick={shuffle}>
+        <button
+          type="button"
+          className={`${btnOutline} ${btnSm} disabled:cursor-not-allowed disabled:opacity-50`}
+          onClick={handleNext}
+          disabled={active.length < 2}
+          title="按久未使用程度推荐下一条"
+        >
           换一条
         </button>
       </div>
