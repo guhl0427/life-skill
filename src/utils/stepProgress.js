@@ -1,0 +1,81 @@
+const STEP_PROGRESS_KEY = "ls_step_progress"
+
+// 读取全部技巧的步骤进度，格式为 { [tipId]: number[] }
+function readStore() {
+  let raw = null
+  try {
+    raw = localStorage.getItem(STEP_PROGRESS_KEY)
+  } catch {
+    return {}
+  }
+  if (!raw) return {}
+
+  let parsed = null
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return {}
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}
+  return parsed
+}
+
+function persistStore(store) {
+  try {
+    if (Object.keys(store).length > 0) {
+      localStorage.setItem(STEP_PROGRESS_KEY, JSON.stringify(store))
+    } else {
+      localStorage.removeItem(STEP_PROGRESS_KEY)
+    }
+  } catch {
+    // 存储不可用时忽略，不影响勾选交互
+  }
+}
+
+// 只保留当前步骤范围内的有效下标，步骤被删减后旧进度自动失效
+function sanitizeIndices(indices, total) {
+  if (!Array.isArray(indices) || !Number.isInteger(total) || total <= 0) return []
+  const valid = []
+  for (const index of indices) {
+    if (!Number.isInteger(index) || index < 0 || index >= total) continue
+    if (!valid.includes(index)) valid.push(index)
+  }
+  return valid.sort((a, b) => a - b)
+}
+
+export function readStepProgress(tipId, total) {
+  if (!tipId) return []
+  return sanitizeIndices(readStore()[tipId], total)
+}
+
+// 切换某一步的完成状态，返回最新进度
+export function toggleStepProgress(tipId, index, total) {
+  if (
+    !tipId ||
+    !Number.isInteger(index) ||
+    !Number.isInteger(total) ||
+    index < 0 ||
+    index >= total
+  ) {
+    return readStepProgress(tipId, total)
+  }
+
+  const current = readStepProgress(tipId, total)
+  const next = current.includes(index)
+    ? current.filter((item) => item !== index)
+    : [...current, index].sort((a, b) => a - b)
+
+  const store = readStore()
+  if (next.length > 0) store[tipId] = next
+  else delete store[tipId]
+  persistStore(store)
+  return next
+}
+
+export function clearStepProgress(tipId) {
+  if (!tipId) return
+  const store = readStore()
+  if (!(tipId in store)) return
+  delete store[tipId]
+  persistStore(store)
+}
