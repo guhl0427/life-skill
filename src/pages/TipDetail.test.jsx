@@ -214,3 +214,87 @@ describe("TipDetail 置顶", () => {
     expect(JSON.parse(localStorage.getItem("ls_tips")).find((t) => t.id === "tip-1").pinned).toBe(false)
   })
 })
+
+describe("TipDetail 步骤清单", () => {
+  beforeEach(() => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "tip-checklist",
+          title: "步骤清单技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          steps: ["第一步", "第二步"],
+          starred: false,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+      ])
+    )
+  })
+
+  it("勾选步骤后更新完成进度并持久化", () => {
+    renderDetail("tip-checklist")
+
+    expect(screen.getByText("已完成 0/2")).toBeInTheDocument()
+
+    const first = screen.getByRole("button", { name: "第一步" })
+    expect(first).toHaveAttribute("aria-pressed", "false")
+
+    fireEvent.click(first)
+
+    expect(screen.getByText("已完成 1/2")).toBeInTheDocument()
+    expect(first).toHaveAttribute("aria-pressed", "true")
+    expect(JSON.parse(localStorage.getItem("ls_step_progress"))).toEqual({
+      "tip-checklist": [0],
+    })
+
+    fireEvent.click(first)
+
+    expect(screen.getByText("已完成 0/2")).toBeInTheDocument()
+    expect(localStorage.getItem("ls_step_progress")).toBeNull()
+  })
+
+  it("重新打开时恢复上次的勾选进度", () => {
+    localStorage.setItem("ls_step_progress", JSON.stringify({ "tip-checklist": [1] }))
+
+    renderDetail("tip-checklist")
+
+    expect(screen.getByText("已完成 1/2")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "第二步" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByRole("button", { name: "第一步" })).toHaveAttribute("aria-pressed", "false")
+  })
+
+  it("全部完成后可记录这次使用并重置清单", () => {
+    renderDetail("tip-checklist")
+
+    fireEvent.click(screen.getByRole("button", { name: "第一步" }))
+    fireEvent.click(screen.getByRole("button", { name: "第二步" }))
+
+    const banner = screen.getByRole("status")
+    expect(banner).toHaveTextContent("全部步骤已完成")
+
+    fireEvent.click(within(banner).getByRole("button", { name: /记录这次使用/ }))
+
+    expect(screen.getByText(/已使用 1 次/)).toBeInTheDocument()
+    expect(screen.getByText("已完成 0/2")).toBeInTheDocument()
+    expect(localStorage.getItem("ls_step_progress")).toBeNull()
+
+    const stored = JSON.parse(localStorage.getItem("ls_tips")).find((t) => t.id === "tip-checklist")
+    expect(stored.usageCount).toBe(1)
+  })
+
+  it("可重置已勾选的步骤", () => {
+    localStorage.setItem("ls_step_progress", JSON.stringify({ "tip-checklist": [0, 1] }))
+
+    renderDetail("tip-checklist")
+
+    fireEvent.click(screen.getByRole("button", { name: "重置" }))
+
+    expect(screen.getByText("已完成 0/2")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "重置" })).not.toBeInTheDocument()
+    expect(localStorage.getItem("ls_step_progress")).toBeNull()
+  })
+})
