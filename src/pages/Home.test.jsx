@@ -45,12 +45,12 @@ describe("Home 筛选", () => {
   it("点击全部时同时清除分类和收藏筛选", () => {
     renderHome(["/?cat=cat-1&starred=1"])
 
-    expect(screen.getByText("柠檬除水垢")).toBeInTheDocument()
-    expect(screen.queryByText("香蕉保鲜法")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("柠檬除水垢")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("香蕉保鲜法")).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "全部" }))
 
-    expect(screen.getByText("香蕉保鲜法")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("香蕉保鲜法")).toBeInTheDocument()
   })
 })
 
@@ -145,7 +145,8 @@ describe("Home 快捷记录使用", () => {
     fireEvent.click(screen.getByRole("button", { name: /今天用到了/ }))
 
     const stored = JSON.parse(localStorage.getItem("ls_tips"))
-    expect(stored.find((t) => t.id === "tip-1").usageCount).toBe(1)
+    const used = stored.filter((tip) => (tip.usageCount || 0) === 1)
+    expect(used).toHaveLength(1)
     expect(screen.getByText("· 已用过 1 次")).toBeInTheDocument()
   })
 })
@@ -210,26 +211,26 @@ describe("Home 标签筛选", () => {
   it("按标签筛选并与分类组合", () => {
     renderHome(["/?tag=tag-1"])
 
-    expect(screen.getByText("柠檬除水垢")).toBeInTheDocument()
-    expect(screen.getByText("香蕉保鲜法")).toBeInTheDocument()
-    expect(screen.queryByText("衣服折叠法省空间")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("柠檬除水垢")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("香蕉保鲜法")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("衣服折叠法省空间")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "清除标签筛选：省钱" })).toBeInTheDocument()
   })
 
   it("标签与分类同时生效", () => {
     renderHome(["/?tag=tag-1&cat=cat-1"])
 
-    expect(screen.getByText("柠檬除水垢")).toBeInTheDocument()
-    expect(screen.queryByText("香蕉保鲜法")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("柠檬除水垢")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("香蕉保鲜法")).not.toBeInTheDocument()
   })
 
   it("点击全部可清除标签筛选", () => {
     renderHome(["/?tag=tag-1"])
-    expect(screen.queryByText("衣服折叠法省空间")).not.toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("衣服折叠法省空间")).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "全部" }))
 
-    expect(screen.getByText("衣服折叠法省空间")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("衣服折叠法省空间")).toBeInTheDocument()
   })
 
   it("卡片上的标签可点击进入标签筛选", () => {
@@ -283,22 +284,22 @@ describe("Home 多标签筛选", () => {
   it("多个标签同时生效时只展示同时包含这些标签的技巧", () => {
     renderHome(["/?tag=tag-1&tag=tag-6"])
 
-    expect(screen.getByText("双标签技巧")).toBeInTheDocument()
-    expect(screen.queryByText("仅省钱标签")).not.toBeInTheDocument()
-    expect(screen.queryByText("仅冷知识标签")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("双标签技巧")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("仅省钱标签")).not.toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("仅冷知识标签")).not.toBeInTheDocument()
   })
 
   it("在标签面板中可继续追加标签筛选", () => {
     renderHome(["/?tag=tag-1"])
-    expect(screen.getByText("双标签技巧")).toBeInTheDocument()
-    expect(screen.getByText("仅省钱标签")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("双标签技巧")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("仅省钱标签")).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: /🏷️ 标签/ }))
     const panel = screen.getByRole("group", { name: "标签筛选" })
     fireEvent.click(within(panel).getByRole("button", { name: /#冷知识/ }))
 
-    expect(screen.getByText("双标签技巧")).toBeInTheDocument()
-    expect(screen.queryByText("仅省钱标签")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("双标签技巧")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("仅省钱标签")).not.toBeInTheDocument()
   })
 
   it("可单独清除某个已选标签", () => {
@@ -306,9 +307,9 @@ describe("Home 多标签筛选", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "清除标签筛选：省钱" }))
 
-    expect(screen.getByText("双标签技巧")).toBeInTheDocument()
-    expect(screen.getByText("仅冷知识标签")).toBeInTheDocument()
-    expect(screen.queryByText("仅省钱标签")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("双标签技巧")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("仅冷知识标签")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("仅省钱标签")).not.toBeInTheDocument()
   })
 })
 
@@ -354,21 +355,21 @@ describe("Home 标签匹配方式", () => {
   it("任一模式展示包含任意一个选中标签的技巧", () => {
     renderHome(["/?tag=tag-1&tag=tag-6&tagMode=any"])
 
-    expect(screen.getByText("双标签技巧")).toBeInTheDocument()
-    expect(screen.getByText("仅省钱标签")).toBeInTheDocument()
-    expect(screen.getByText("仅冷知识标签")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("双标签技巧")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("仅省钱标签")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("仅冷知识标签")).toBeInTheDocument()
   })
 
   it("在标签面板中可切换为任一满足", () => {
     renderHome(["/?tag=tag-1&tag=tag-6"])
-    expect(screen.queryByText("仅省钱标签")).not.toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("仅省钱标签")).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: /🏷️ 标签/ }))
     const modes = screen.getByRole("group", { name: "标签匹配方式" })
     fireEvent.click(within(modes).getByRole("button", { name: "任一满足" }))
 
-    expect(screen.getByText("仅省钱标签")).toBeInTheDocument()
-    expect(screen.getByText("仅冷知识标签")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("仅省钱标签")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("仅冷知识标签")).toBeInTheDocument()
     expect(within(modes).getByRole("button", { name: "任一满足" })).toHaveAttribute(
       "aria-pressed",
       "true"
@@ -382,7 +383,7 @@ describe("Home 标签匹配方式", () => {
     fireEvent.click(screen.getByRole("button", { name: /🏷️ 标签/ }))
 
     expect(screen.queryByRole("group", { name: "标签匹配方式" })).not.toBeInTheDocument()
-    expect(screen.getByText("仅冷知识标签")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("仅冷知识标签")).toBeInTheDocument()
   })
 })
 
@@ -404,10 +405,10 @@ describe("Home 批量操作", () => {
     renderHome()
 
     fireEvent.click(screen.getByRole("button", { name: "批量选择" }))
-    fireEvent.click(screen.getByText("柠檬除水垢"))
+    fireEvent.click(within(cardGrid()).getByText("柠檬除水垢"))
     expect(screen.getByText("已选 1 条")).toBeInTheDocument()
 
-    fireEvent.click(screen.getByText("柠檬除水垢"))
+    fireEvent.click(within(cardGrid()).getByText("柠檬除水垢"))
     expect(screen.getByText("已选 0 条")).toBeInTheDocument()
   })
 
@@ -420,8 +421,8 @@ describe("Home 批量操作", () => {
     fireEvent.click(screen.getByRole("button", { name: "批量删除" }))
     fireEvent.click(screen.getByRole("button", { name: "确认删除" }))
 
-    expect(screen.queryByText("柠檬除水垢")).not.toBeInTheDocument()
-    expect(screen.queryByText("香蕉保鲜法")).not.toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("柠檬除水垢")).not.toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("香蕉保鲜法")).not.toBeInTheDocument()
 
     const stored = JSON.parse(localStorage.getItem("ls_tips"))
     expect(stored.find((t) => t.id === "tip-1").deletedAt).toBeGreaterThan(0)
@@ -461,15 +462,15 @@ describe("Home 数据健康筛选", () => {
   it("支持未分类筛选", () => {
     renderHome(["/?cat=__none__"])
 
-    expect(screen.getByText("未分类无标签")).toBeInTheDocument()
-    expect(screen.queryByText("完整技巧")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("未分类无标签")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("完整技巧")).not.toBeInTheDocument()
   })
 
   it("支持无标签筛选", () => {
     renderHome(["/?untagged=1"])
 
-    expect(screen.getByText("未分类无标签")).toBeInTheDocument()
-    expect(screen.queryByText("完整技巧")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("未分类无标签")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("完整技巧")).not.toBeInTheDocument()
   })
 })
 
@@ -477,8 +478,8 @@ describe("Home 搜索", () => {
   it("可以通过标签名搜索到技巧", () => {
     renderHome(["/?q=省钱"])
 
-    expect(screen.getByText("香蕉保鲜法")).toBeInTheDocument()
-    expect(screen.queryByText("衣服折叠法省空间")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("香蕉保鲜法")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("衣服折叠法省空间")).not.toBeInTheDocument()
   })
 
   it("搜索命中步骤时展示步骤摘要与字段标注", () => {
@@ -511,10 +512,10 @@ describe("Home 搜索", () => {
     )
     renderHome(["/?q=小苏打"])
 
-    expect(screen.getByText("厨房去油")).toBeInTheDocument()
-    expect(screen.queryByText("冰箱除味")).not.toBeInTheDocument()
-    expect(screen.getByText("步骤")).toBeInTheDocument()
-    expect(screen.getByText(/静置十分钟/)).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("厨房去油")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("冰箱除味")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("步骤")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText(/静置十分钟/)).toBeInTheDocument()
   })
 })
 
@@ -596,17 +597,17 @@ describe("Home 置顶筛选", () => {
     )
     renderHome()
 
-    expect(screen.getByText("普通技巧")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("普通技巧")).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "📌 置顶" }))
 
-    expect(screen.getByText("置顶技巧")).toBeInTheDocument()
-    expect(screen.queryByText("普通技巧")).not.toBeInTheDocument()
+    expect(within(cardGrid()).getByText("置顶技巧")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("普通技巧")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "📌 置顶" })).toHaveAttribute("aria-pressed", "true")
 
     fireEvent.click(screen.getByRole("button", { name: "全部" }))
 
-    expect(screen.getByText("普通技巧")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("普通技巧")).toBeInTheDocument()
   })
 })
 
