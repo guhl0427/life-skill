@@ -69,6 +69,86 @@ export function buildWeekActivity(tips, now = Date.now(), days = 7) {
   return { days: buckets, createdTotal, usedTotal, activeDays }
 }
 
+const WEEKDAY_LABELS = ["日", "一", "二", "三", "四", "五", "六"]
+
+// 汇总最近 weeks 周的活动热力图：按周分列、按星期分行，每格统计当天的新增与使用次数
+export function buildActivityHeatmap(tips, now = Date.now(), weeks = 12) {
+  if (!Number.isInteger(weeks) || weeks <= 0) {
+    return { columns: [], activeDays: 0, total: 0, max: 0 }
+  }
+
+  const today = new Date(now)
+  // 从本周日往回推，保证最后一列包含今天，且每列都对齐到一个自然周
+  const first = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() - (weeks - 1) * 7)
+  const firstOrdinal = dayOrdinal(first.getTime())
+  const todayOrdinal = dayOrdinal(now)
+
+  const counts = new Map()
+  const bump = (ordinal, field) => {
+    if (ordinal < firstOrdinal || ordinal > todayOrdinal) return
+    const bucket = counts.get(ordinal) || { created: 0, used: 0 }
+    bucket[field] += 1
+    counts.set(ordinal, bucket)
+  }
+
+  const list = Array.isArray(tips) ? tips : []
+  for (const tip of list) {
+    if (!tip || tip.deletedAt) continue
+    if (tip.createdAt) bump(dayOrdinal(tip.createdAt), "created")
+    for (const ts of usageTimestamps(tip)) bump(dayOrdinal(ts), "used")
+  }
+
+  let activeDays = 0
+  let total = 0
+  let max = 0
+  const columns = []
+
+  for (let week = 0; week < weeks; week++) {
+    const days = []
+    let monthLabel = ""
+    for (let index = 0; index < 7; index++) {
+      const day = new Date(first.getFullYear(), first.getMonth(), first.getDate() + week * 7 + index)
+      const ts = day.getTime()
+      const ordinal = dayOrdinal(ts)
+      const future = ordinal > todayOrdinal
+      const bucket = counts.get(ordinal) || { created: 0, used: 0 }
+      const count = future ? 0 : bucket.created + bucket.used
+
+      if (!future) {
+        total += count
+        if (count > 0) activeDays += 1
+        if (count > max) max = count
+      }
+      // 用每月 1 日标记月份，避免月份标签挤在一起
+      if (day.getDate() === 1) monthLabel = day.getMonth() + 1 + "月"
+
+      days.push({
+        ts,
+        label: formatDate(ts),
+        weekday: WEEKDAY_LABELS[day.getDay()],
+        created: future ? 0 : bucket.created,
+        used: future ? 0 : bucket.used,
+        count,
+        level: 0,
+        future,
+      })
+    }
+    if (week === 0 && !monthLabel) monthLabel = new Date(days[0].ts).getMonth() + 1 + "月"
+    columns.push({ ts: days[0].ts, monthLabel, days })
+  }
+
+  // 按窗口内的单日最高活动量换算 1-4 级强度
+  if (max > 0) {
+    for (const column of columns) {
+      for (const day of column.days) {
+        if (day.count > 0) day.level = Math.min(4, Math.ceil((day.count / max) * 4))
+      }
+    }
+  }
+
+  return { columns, activeDays, total, max }
+}
+
 // 汇总出现过新增或使用记录的本地日期序号，已删除的技巧不计入
 function activityOrdinals(tips) {
   const ordinals = new Set()
