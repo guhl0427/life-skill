@@ -7,6 +7,7 @@ import { formatDate, formatDateTime } from "../utils/format"
 import { downloadTipMarkdown } from "../utils/exportTip"
 import { rememberRecentTip } from "../utils/recentTips"
 import { buildUsageHistory } from "../utils/usageActivity"
+import { clearStepProgress, readStepProgress, toggleStepProgress } from "../utils/stepProgress"
 import ShareImageDialog from "../components/ShareImageDialog"
 import { btnPrimary, btnOutline, btnDanger, btnSm } from "../components/ui"
 
@@ -33,6 +34,107 @@ async function copyToClipboard(text) {
   } catch {
     return false
   }
+}
+
+// 步骤清单：按技巧记录勾选进度，全部完成后可顺手记录一次使用
+function StepChecklist({ tipId, steps, onFinish }) {
+  const [checkedSteps, setCheckedSteps] = useState(() => readStepProgress(tipId, steps.length))
+  const stepCount = steps.length
+  const doneStepCount = checkedSteps.length
+
+  const handleToggle = (index) => {
+    setCheckedSteps(toggleStepProgress(tipId, index, stepCount))
+  }
+
+  const handleReset = () => {
+    clearStepProgress(tipId)
+    setCheckedSteps([])
+  }
+
+  const handleFinish = () => {
+    clearStepProgress(tipId)
+    setCheckedSteps([])
+    onFinish?.()
+  }
+
+  return (
+    <section className="mt-5" aria-labelledby="tip-steps-heading">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="tip-steps-heading" className="font-display text-base text-ink">步骤</h2>
+        <div className="flex items-center gap-3 text-xs tabular-nums text-ink-faint">
+          <span>已完成 {doneStepCount}/{stepCount}</span>
+          {doneStepCount > 0 && (
+            <button
+              type="button"
+              className="rounded-sketch-sm transition-colors duration-200 hover:text-primary"
+              onClick={handleReset}
+            >
+              重置
+            </button>
+          )}
+        </div>
+      </div>
+      <div
+        aria-hidden="true"
+        className="mb-3 h-1 overflow-hidden rounded border border-line-soft bg-paper-deep"
+      >
+        <div
+          className="h-full bg-primary transition-[width] duration-300 ease-spring"
+          style={{ width: (doneStepCount / stepCount) * 100 + "%" }}
+        />
+      </div>
+      <ol className="flex flex-col gap-2.5">
+        {steps.map((step, index) => {
+          const done = checkedSteps.includes(index)
+          return (
+            <li key={index}>
+              <button
+                type="button"
+                className={
+                  "flex w-full items-start gap-3 rounded-sketch border-[1.5px] p-4 text-left shadow-ink transition-colors duration-200 max-[480px]:p-2.5 " +
+                  (done
+                    ? "border-line-soft bg-paper-deep"
+                    : "border-line bg-card hover:border-primary")
+                }
+                aria-pressed={done}
+                onClick={() => handleToggle(index)}
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs text-on-primary"
+                >
+                  {done ? "✓" : index + 1}
+                </span>
+                <span
+                  className={
+                    "whitespace-pre-wrap text-[15px] leading-relaxed " +
+                    (done ? "text-ink-faint line-through decoration-line" : "text-ink")
+                  }
+                >
+                  {step}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+      {doneStepCount === stepCount && (
+        <div
+          role="status"
+          className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sketch border-2 border-primary bg-primary-light px-4 py-2.5 text-sm text-ink"
+        >
+          <span>全部步骤已完成，记录一次使用吧。</span>
+          <button
+            type="button"
+            className="font-display text-primary hover:underline"
+            onClick={handleFinish}
+          >
+            ✅ 记录这次使用
+          </button>
+        </div>
+      )}
+    </section>
+  )
 }
 
 export default function TipDetail() {
@@ -195,19 +297,12 @@ export default function TipDetail() {
         )}
 
         {tip.steps?.length > 0 && (
-          <ol className="mt-5 flex flex-col gap-2.5">
-            {tip.steps.map((step, index) => (
-              <li
-                key={index}
-                className="flex gap-3 rounded-sketch border-[1.5px] border-line bg-card p-4 shadow-ink max-[480px]:p-2.5"
-              >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs text-on-primary">
-                  {index + 1}
-                </span>
-                <span className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{step}</span>
-              </li>
-            ))}
-          </ol>
+          <StepChecklist
+            key={tip.id}
+            tipId={tip.id}
+            steps={tip.steps}
+            onFinish={() => markUsed(tip.id)}
+          />
         )}
 
         {tip.notes && (
