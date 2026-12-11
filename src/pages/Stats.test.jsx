@@ -219,6 +219,67 @@ describe("Stats 连续活跃", () => {
   })
 })
 
+describe("Stats 近 12 周活跃热力图", () => {
+  it("汇总长期活跃天数与累计次数", () => {
+    const now = Date.now()
+    const day = 24 * 60 * 60 * 1000
+
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "long-term",
+          title: "长期使用",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 3,
+          lastUsedAt: now,
+          usageLog: [now, now - 3 * day, now - 3 * day],
+          createdAt: now - 100 * day,
+          updatedAt: now,
+        },
+      ])
+    )
+
+    renderStats()
+
+    expect(screen.getByText("近 12 周活跃")).toBeInTheDocument()
+    expect(screen.getByText("活跃 2 天 · 累计 3 次")).toBeInTheDocument()
+    expect(
+      screen.getByRole("img", { name: "近 12 周活跃热力图：2 天有记录，共 3 次" })
+    ).toBeInTheDocument()
+  })
+
+  it("长期没有活动时给出空状态提示", () => {
+    const day = 24 * 60 * 60 * 1000
+
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "ancient",
+          title: "很久以前新增",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: Date.now() - 100 * day,
+          updatedAt: Date.now() - 100 * day,
+        },
+      ])
+    )
+
+    renderStats()
+
+    expect(screen.getByText("活跃 0 天 · 累计 0 次")).toBeInTheDocument()
+    expect(
+      screen.getByText("近 12 周还没有活动记录，新增或用一次技巧就会点亮一格。")
+    ).toBeInTheDocument()
+  })
+})
+
 describe("Stats 使用状态入口", () => {
   it("提供从未使用技巧的筛选入口", () => {
     localStorage.setItem(
