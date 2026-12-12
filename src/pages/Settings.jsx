@@ -9,16 +9,20 @@ import {
   saveSnapshot,
   SNAPSHOT_KEY,
 } from "../utils/backup"
+import { parseTipsMarkdown } from "../utils/markdownImport"
 import { formatDate } from "../utils/format"
-import { btnOutline, pageTitle } from "../components/ui"
+import { btnOutline, field, pageTitle } from "../components/ui"
 
 export default function Settings() {
-  const { tips, categories, tags, importData } = useApp()
+  const { tips, categories, tags, importData, addTip, addCategory, addTag } = useApp()
   const [notice, setNotice] = useState("")
   const [pendingImport, setPendingImport] = useState(null)
   const [pendingSource, setPendingSource] = useState("file")
   const [hasSnapshot, setHasSnapshot] = useState(() => Boolean(localStorage.getItem(SNAPSHOT_KEY)))
+  const [markdown, setMarkdown] = useState("")
+  const [pendingMarkdown, setPendingMarkdown] = useState(null)
   const fileRef = useRef(null)
+  const markdownFileRef = useRef(null)
 
   const handleExport = () => {
     const blob = new Blob([JSON.stringify(buildBackup({ tips, categories, tags }), null, 2)], {
@@ -78,6 +82,86 @@ export default function Settings() {
     setPendingImport(null)
   }
 
+  const handleMarkdownFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    try {
+      setMarkdown(await file.text())
+      setNotice(`已读取「${file.name}」，可先解析预览再导入`)
+    } catch {
+      setNotice("读取文件失败，请重试")
+    }
+  }
+
+  const handleParseMarkdown = () => {
+    const parsed = parseTipsMarkdown(markdown)
+    if (parsed.length === 0) {
+      setNotice("没有识别到可导入的技巧，请确认标题以 # 或 ## 开头")
+      return
+    }
+    setPendingMarkdown(parsed)
+  }
+
+  // 按名称复用已有分类与标签，缺失的自动新建，再逐条追加技巧
+  const handleImportMarkdown = () => {
+    if (!pendingMarkdown) return
+    const categoryIds = new Map(categories.map((cat) => [cat.name.trim().toLowerCase(), cat.id]))
+    const tagIds = new Map(tags.map((tag) => [tag.name.trim().toLowerCase(), tag.id]))
+    let createdCategories = 0
+    let createdTags = 0
+
+    for (const item of [...pendingMarkdown].reverse()) {
+      let categoryId = null
+      if (item.categoryName) {
+        const key = item.categoryName.toLowerCase()
+        if (!categoryIds.has(key)) {
+          const created = addCategory({ name: item.categoryName, emoji: "📌", color: "#7EB8A0" })
+          categoryIds.set(key, created.id)
+          createdCategories++
+        }
+        categoryId = categoryIds.get(key)
+      }
+
+      const nextTagIds = []
+      for (const name of item.tagNames) {
+        const key = name.toLowerCase()
+        if (!tagIds.has(key)) {
+          const created = addTag({ name })
+          tagIds.set(key, created.id)
+          createdTags++
+        }
+        nextTagIds.push(tagIds.get(key))
+      }
+
+      addTip({
+        title: item.title,
+        content: item.content,
+        scenario: item.scenario,
+        duration: item.duration,
+        difficulty: item.difficulty,
+        materials: item.materials,
+        steps: item.steps,
+        notes: item.notes,
+        categoryId,
+        tagIds: nextTagIds,
+      })
+    }
+
+    const extras = []
+    if (createdCategories > 0) extras.push(`新建 ${createdCategories} 个分类`)
+    if (createdTags > 0) extras.push(`新建 ${createdTags} 个标签`)
+    setNotice(
+      `已导入 ${pendingMarkdown.length} 条技巧` + (extras.length > 0 ? "，" + extras.join("、") : "")
+    )
+    setMarkdown("")
+    setPendingMarkdown(null)
+  }
+
+  const markdownPreview = pendingMarkdown
+    ? pendingMarkdown.slice(0, 3).map((item) => `「${item.title}」`).join("、")
+    : ""
+
   return (
     <div>
       <h1 className={`${pageTitle} mb-6`}>
@@ -120,7 +204,55 @@ export default function Settings() {
             onChange={handleImportFile}
           />
         </section>
+
+        <section className="mt-6 rounded-sketch border-2 border-line bg-card p-5 shadow-ink">
+          <h2 className="mb-1 font-display text-lg text-ink">从 Markdown 导入</h2>
+          <p className="mb-4 text-sm leading-relaxed text-ink-soft">
+            把「导出 MD」得到的单条或合集内容粘贴到下方，也可以直接选择 .md 文件。导入会追加为新技巧，同名分类与标签自动复用，缺失的会新建。
+          </p>
+          <textarea
+            className={`${field} min-h-32 resize-y leading-relaxed`}
+            aria-label="Markdown 内容"
+            placeholder={"# 柠檬除水垢\n\n> 分类：🧼 厨房清洁 · 耗时：10 分钟\n\n## 内容\n\n用柠檬酸浸泡水壶。"}
+            value={markdown}
+            onChange={(e) => setMarkdown(e.target.value)}
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={btnOutline}
+              onClick={() => markdownFileRef.current?.click()}
+            >
+              选择 MD 文件
+            </button>
+            <button
+              type="button"
+              className={`${btnOutline} disabled:cursor-not-allowed disabled:opacity-50`}
+              onClick={handleParseMarkdown}
+              disabled={!markdown.trim()}
+            >
+              解析预览
+            </button>
+          </div>
+          <input
+            ref={markdownFileRef}
+            type="file"
+            accept=".md,.markdown,.txt,text/markdown"
+            className="hidden"
+            onChange={handleMarkdownFile}
+          />
+        </section>
       </div>
+
+      {pendingMarkdown && (
+        <ConfirmDialog
+          title="导入 Markdown"
+          message={`识别到 ${pendingMarkdown.length} 条技巧：${markdownPreview}${pendingMarkdown.length > 3 ? "…" : ""}。确认后会追加到现有数据，同名分类与标签自动复用。`}
+          confirmText={`导入 ${pendingMarkdown.length} 条`}
+          onConfirm={handleImportMarkdown}
+          onCancel={() => setPendingMarkdown(null)}
+        />
+      )}
 
       {pendingImport && (
         <ConfirmDialog

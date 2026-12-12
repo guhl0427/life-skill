@@ -36,3 +36,60 @@ describe("Settings 数据备份", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(/已导出 \d+ 条技巧/)
   })
 })
+
+const markdown = [
+  "# 柠檬除水垢",
+  "",
+  "> 分类：🧼 手写笔记 · 耗时：10 分钟 · 难度：简单",
+  "",
+  "## 内容",
+  "",
+  "用柠檬酸浸泡水壶。",
+  "",
+  "## 材料",
+  "",
+  "- 柠檬",
+  "",
+  "## 步骤",
+  "",
+  "1. 切片",
+  "2. 浸泡",
+  "",
+  "## 标签",
+  "",
+  "#除垢 #水壶",
+  "",
+  "---",
+  "",
+  "来自 LifeSkill · 2026/12/13",
+].join("\n")
+
+describe("Settings Markdown 导入", () => {
+  it("解析后确认导入，并自动新建缺失的分类与标签", async () => {
+    renderSettings()
+
+    const textarea = screen.getByLabelText("Markdown 内容")
+    fireEvent.change(textarea, { target: { value: markdown } })
+
+    fireEvent.click(screen.getByRole("button", { name: "解析预览" }))
+    expect(await screen.findByRole("dialog")).toHaveTextContent(/识别到 1 条技巧/)
+
+    fireEvent.click(screen.getByRole("button", { name: "导入 1 条" }))
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "已导入 1 条技巧，新建 1 个分类、新建 2 个标签"
+    )
+    expect(textarea).toHaveValue("")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it("无法识别技巧时给出提示且不弹确认框", async () => {
+    renderSettings()
+
+    fireEvent.change(screen.getByLabelText("Markdown 内容"), { target: { value: "#" } })
+    fireEvent.click(screen.getByRole("button", { name: "解析预览" }))
+
+    expect(await screen.findByRole("status")).toHaveTextContent("没有识别到可导入的技巧")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+})
