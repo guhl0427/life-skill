@@ -3,7 +3,16 @@ import { Link } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import { pageTitle, btnPrimary } from "../components/ui"
 import { formatDate } from "../utils/format"
-import { buildActivityStreak, buildWeekActivity } from "../utils/usageActivity"
+import { buildActivityStreak, buildActivityHeatmap, buildWeekActivity } from "../utils/usageActivity"
+
+// 热力图色阶：0 为无记录，1-4 表示当天活动量由少到多
+const HEAT_LEVELS = [
+  "border border-line-soft bg-paper-deep",
+  "bg-primary/20",
+  "bg-primary/40",
+  "bg-primary/60",
+  "bg-primary",
+]
 
 export default function Stats() {
   const { tips, categories, tags } = useApp()
@@ -81,12 +90,13 @@ export default function Stats() {
       ...week.days.map((day) => Math.max(day.created, day.used))
     )
     const streak = buildActivityStreak(active)
+    const heatmap = buildActivityHeatmap(active)
 
     return {
       total, starred, usedCats, unusedCats, uncategorizedStat,
       tagCounts, untagged, trashedCount,
       totalUsage, usedTips, neverUsed, topUsed, staleTips,
-      week, weekMax, streak,
+      week, weekMax, streak, heatmap,
     }
   }, [tips, categories, tags])
 
@@ -105,6 +115,7 @@ export default function Stats() {
 
   const barHeight = (count) =>
     count > 0 ? Math.max(6, Math.round((count / stats.weekMax) * 100)) + "%" : "2px"
+  const weekdayLabels = stats.heatmap.columns[0]?.days.map((day) => day.weekday) || []
 
   return (
     <div>
@@ -201,6 +212,73 @@ export default function Stats() {
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[2px] bg-accent" />
             使用
           </span>
+        </div>
+      </div>
+
+      <h2 className="mb-4 font-display text-lg text-ink">近 12 周活跃</h2>
+      <div className="mb-8 rounded-sketch-lg border-2 border-line bg-card p-4 shadow-ink max-[480px]:p-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p className="text-sm text-ink-soft">
+            活跃 {stats.heatmap.activeDays} 天 · 累计 {stats.heatmap.total} 次
+          </p>
+          <p className="text-xs tabular-nums text-ink-faint">近 12 周</p>
+        </div>
+        {stats.heatmap.total === 0 && (
+          <p className="mb-3 text-xs text-ink-faint">近 12 周还没有活动记录，新增或用一次技巧就会点亮一格。</p>
+        )}
+        <div
+          role="img"
+          aria-label={`近 12 周活跃热力图：${stats.heatmap.activeDays} 天有记录，共 ${stats.heatmap.total} 次`}
+          className="flex gap-1"
+        >
+          <div aria-hidden="true" className="flex w-4 shrink-0 flex-col gap-1">
+            <span className="h-4" />
+            {weekdayLabels.map((label, index) => (
+              <span key={label} className="h-3 text-[10px] leading-3 text-ink-faint">
+                {index % 2 === 1 && index < 6 ? label : ""}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-col gap-1">
+            <div aria-hidden="true" className="flex h-4 gap-1">
+              {stats.heatmap.columns.map((column) => (
+                <div key={column.ts} className="relative w-3">
+                  {column.monthLabel && (
+                    <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] leading-4 text-ink-faint">
+                      {column.monthLabel}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-1">
+              {stats.heatmap.columns.map((column) => (
+                <div key={column.ts} className="flex flex-col gap-1">
+                  {column.days.map((day) => (
+                    <span
+                      key={day.ts}
+                      title={
+                        day.future
+                          ? undefined
+                          : `${day.label}：新增 ${day.created} 条，使用 ${day.used} 次`
+                      }
+                      className={
+                        "h-3 w-3 rounded-[3px] " +
+                        (day.future ? "bg-transparent" : HEAT_LEVELS[day.level])
+                      }
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div aria-hidden="true" className="mt-3 flex items-center justify-end gap-1.5 text-[11px] text-ink-faint">
+          <span>少</span>
+          {HEAT_LEVELS.map((level, index) => (
+            <span key={index} className={"h-2.5 w-2.5 rounded-[2px] " + level} />
+          ))}
+          <span>多</span>
         </div>
       </div>
 

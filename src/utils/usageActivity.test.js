@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   appendUsageLog,
+  buildActivityHeatmap,
   buildActivityStreak,
   buildUsageHistory,
   buildWeekActivity,
@@ -71,6 +72,61 @@ describe("buildWeekActivity", () => {
     expect(week.createdTotal).toBe(0)
     expect(week.usedTotal).toBe(0)
     expect(week.activeDays).toBe(0)
+  })
+})
+
+describe("buildActivityHeatmap", () => {
+  it("按自然周分列、按星期分行，并标注月份与未来日期", () => {
+    const heatmap = buildActivityHeatmap([], now)
+
+    expect(heatmap.columns).toHaveLength(12)
+    expect(heatmap.columns.every((column) => column.days.length === 7)).toBe(true)
+    expect(heatmap.columns[0].days[0].label).toBe("2026/09/13")
+    expect(heatmap.columns[11].days[6].label).toBe("2026/12/05")
+    expect(heatmap.columns.map((column) => column.monthLabel)).toEqual([
+      "9月", "", "10月", "", "", "", "", "11月", "", "", "", "12月",
+    ])
+    expect(
+      heatmap.columns[11].days.filter((day) => day.future).map((day) => day.label)
+    ).toEqual(["2026/12/02", "2026/12/03", "2026/12/04", "2026/12/05"])
+  })
+
+  it("按天汇总新增与使用次数并换算强度等级", () => {
+    const tips = [
+      { id: "a", createdAt: at(11, 30), usageLog: [at(12, 1, 8), at(12, 1, 9), at(11, 29, 20)] },
+      { id: "b", createdAt: at(12, 1), usageLog: [at(12, 1)], deletedAt: at(12, 1) },
+      { id: "c", createdAt: at(9, 12) },
+    ]
+
+    const heatmap = buildActivityHeatmap(tips, now)
+    const byLabel = new Map(
+      heatmap.columns.flatMap((column) => column.days).map((day) => [day.label, day])
+    )
+
+    expect(byLabel.get("2026/12/01")).toMatchObject({ created: 0, used: 2, count: 2, level: 4 })
+    expect(byLabel.get("2026/11/30")).toMatchObject({ created: 1, used: 0, count: 1, level: 2 })
+    expect(byLabel.get("2026/11/29")).toMatchObject({ created: 0, used: 1, count: 1, level: 2 })
+    expect(heatmap).toMatchObject({ activeDays: 3, total: 4, max: 2 })
+  })
+
+  it("忽略窗口之外与未来时间的记录", () => {
+    const tomorrow = new Date(2026, 11, 2, 10, 0, 0).getTime()
+    const heatmap = buildActivityHeatmap(
+      [{ id: "a", createdAt: tomorrow, usageLog: [tomorrow] }],
+      now
+    )
+
+    expect(heatmap).toMatchObject({ activeDays: 0, total: 0, max: 0 })
+  })
+
+  it("周数非法时返回空结构", () => {
+    expect(buildActivityHeatmap([], now, 0)).toEqual({
+      columns: [],
+      activeDays: 0,
+      total: 0,
+      max: 0,
+    })
+    expect(buildActivityHeatmap([], now, 2.5).columns).toEqual([])
   })
 })
 
