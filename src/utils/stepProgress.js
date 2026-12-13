@@ -79,3 +79,20 @@ export function clearStepProgress(tipId) {
   delete store[tipId]
   persistStore(store)
 }
+
+// 汇总勾选了部分步骤但还没做完的技巧，按完成度从高到低排列，供首页提示继续
+export function listPendingStepProgress(tips) {
+  if (!Array.isArray(tips)) return []
+
+  const store = readStore()
+  const pending = []
+  for (const tip of tips) {
+    if (!tip || !tip.id || tip.deletedAt) continue
+    const total = (tip.steps || []).length
+    if (total === 0) continue
+    const done = sanitizeIndices(store[tip.id], total).length
+    if (done === 0 || done >= total) continue
+    pending.push({ id: tip.id, done, total, ratio: done / total })
+  }
+  return pending.sort((a, b) => b.ratio - a.ratio)
+}

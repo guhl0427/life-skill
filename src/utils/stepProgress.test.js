@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { clearStepProgress, readStepProgress, toggleStepProgress } from "./stepProgress"
+import {
+  clearStepProgress,
+  listPendingStepProgress,
+  readStepProgress,
+  toggleStepProgress,
+} from "./stepProgress"
 
 beforeEach(() => {
   localStorage.clear()
@@ -68,5 +73,47 @@ describe("stepProgress", () => {
 
     expect(readStepProgress("tip-1", 3)).toEqual([])
     expect(toggleStepProgress("tip-1", 0, 3)).toEqual([0])
+  })
+})
+
+describe("listPendingStepProgress", () => {
+  const tips = [
+    { id: "tip-a", title: "两步技巧", steps: ["一", "二"] },
+    { id: "tip-b", title: "四步技巧", steps: ["一", "二", "三", "四"] },
+    { id: "tip-c", title: "没有步骤", steps: [] },
+    { id: "tip-d", title: "已删除技巧", steps: ["一", "二"], deletedAt: 100 },
+  ]
+
+  it("只列出部分完成的技巧并按完成度排序", () => {
+    toggleStepProgress("tip-a", 0, 2)
+    toggleStepProgress("tip-b", 0, 4)
+    toggleStepProgress("tip-b", 1, 4)
+    toggleStepProgress("tip-b", 2, 4)
+
+    expect(listPendingStepProgress(tips)).toEqual([
+      { id: "tip-b", done: 3, total: 4, ratio: 0.75 },
+      { id: "tip-a", done: 1, total: 2, ratio: 0.5 },
+    ])
+  })
+
+  it("跳过未开始、已完成、无步骤与已删除的技巧", () => {
+    toggleStepProgress("tip-a", 0, 2)
+    toggleStepProgress("tip-a", 1, 2)
+    toggleStepProgress("tip-b", 0, 4)
+
+    expect(listPendingStepProgress(tips).map((item) => item.id)).toEqual(["tip-b"])
+  })
+
+  it("步骤数量减少后越界进度不计入完成数", () => {
+    localStorage.setItem("ls_step_progress", JSON.stringify({ "tip-a": [0, 2, 3] }))
+
+    expect(listPendingStepProgress(tips)).toEqual([
+      { id: "tip-a", done: 1, total: 2, ratio: 0.5 },
+    ])
+  })
+
+  it("没有记录或参数非法时返回空数组", () => {
+    expect(listPendingStepProgress(tips)).toEqual([])
+    expect(listPendingStepProgress(null)).toEqual([])
   })
 })
