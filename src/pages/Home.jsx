@@ -8,6 +8,7 @@ import ConfirmDialog from "../components/ConfirmDialog"
 import Select from "../components/Select"
 import { matchesTip } from "../utils/search"
 import { readRecentTipIds, clearRecentTips } from "../utils/recentTips"
+import { listPendingStepProgress } from "../utils/stepProgress"
 import { downloadTipsMarkdown } from "../utils/exportTip"
 import Icon from "../components/Icon"
 import { btnOutline, btnDanger, btnSm, btnPrimary, pageTitle } from "../components/ui"
@@ -113,6 +114,10 @@ export default function Home() {
     clearRecentTips()
     setRecentIds([])
   }
+
+  // 勾选了部分步骤的技巧集中展示，避免中途离开后找不到入口
+  const pendingSteps = useMemo(() => listPendingStepProgress(tips), [tips])
+  const visiblePendingSteps = pendingSteps.slice(0, 3)
 
   // 筛选条件变化时清空选中项，避免误删看不见的技巧
   const selectionKey = [activeCat, activeTags.join(","), tagMode, untaggedOnly, activeStarred, pinnedOnly, neverUsedOnly, search].join("|")
@@ -287,6 +292,54 @@ export default function Home() {
       </h1>
 
       {!hasFilters && !selectMode && <DailyTip onUse={handleQuickUse} />}
+
+      {!hasFilters && !selectMode && pendingSteps.length > 0 && (
+        <section
+          aria-labelledby="pending-steps-heading"
+          className="mb-6 rounded-sketch-lg border-2 border-line bg-card px-4 py-3 shadow-ink max-[480px]:px-3"
+        >
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 id="pending-steps-heading" className="font-display text-sm text-ink-soft">
+              继续未完成的步骤
+            </h2>
+            <span className="text-xs tabular-nums text-ink-faint">
+              {pendingSteps.length} 条进行中
+            </span>
+          </div>
+          <div className="flex flex-col gap-2">
+            {visiblePendingSteps.map((item) => {
+              const pendingTip = tips.find((tip) => tip.id === item.id)
+              if (!pendingTip) return null
+              return (
+                <Link
+                  key={item.id}
+                  to={"/tips/" + item.id}
+                  className="flex items-center gap-3 rounded-sketch border-[1.5px] border-line bg-paper-deep px-3 py-2 text-sm shadow-[1px_2px_0_var(--line-soft)] transition-colors duration-200 hover:border-primary"
+                >
+                  <span className="min-w-0 flex-1 truncate text-ink">{pendingTip.title}</span>
+                  <span className="shrink-0 text-xs tabular-nums text-ink-faint">
+                    {item.done}/{item.total} 步
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="relative h-1.5 w-14 shrink-0 overflow-hidden rounded border border-line-soft bg-card"
+                  >
+                    <span
+                      className="absolute inset-y-0 left-0 rounded-sm bg-primary"
+                      style={{ width: item.ratio * 100 + "%" }}
+                    />
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
+          {pendingSteps.length > visiblePendingSteps.length && (
+            <p className="mt-2 text-xs text-ink-faint">
+              还有 {pendingSteps.length - visiblePendingSteps.length} 条未完成，搜索或按分类找到后可继续勾选。
+            </p>
+          )}
+        </section>
+      )}
 
       {!hasFilters && !selectMode && recentTips.length > 0 && (
         <section
