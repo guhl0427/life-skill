@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { render, screen, fireEvent } from "@testing-library/react"
+import { render, screen, fireEvent, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { AppProvider } from "../context/AppContext"
 import Settings from "./Settings"
@@ -91,5 +91,83 @@ describe("Settings Markdown 导入", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("没有识别到可导入的技巧")
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+})
+
+describe("Settings Markdown 导入去重", () => {
+  const existingTip = {
+    id: "dup-tip",
+    title: "柠檬除水垢",
+    content: "用柠檬酸浸泡水壶。",
+    categoryId: null,
+    tagIds: [],
+    starred: false,
+    createdAt: 1,
+    updatedAt: 1,
+  }
+
+  const mixedMarkdown = [
+    "# 柠檬除水垢",
+    "",
+    "## 内容",
+    "",
+    "用柠檬酸浸泡水壶。",
+    "",
+    "# 冰箱除味",
+    "",
+    "## 内容",
+    "",
+    "放一卷卫生纸吸附异味。",
+  ].join("\n")
+
+  function parseAndPreview(value) {
+    fireEvent.change(screen.getByLabelText("Markdown 内容"), { target: { value } })
+    fireEvent.click(screen.getByRole("button", { name: "解析预览" }))
+  }
+
+  it("内容完全相同的条目直接跳过并提示", async () => {
+    localStorage.setItem("ls_tips", JSON.stringify([existingTip]))
+    renderSettings()
+
+    parseAndPreview(markdown)
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "识别到 1 条技巧，都与现有技巧内容相同，已跳过"
+    )
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem("ls_tips"))).toHaveLength(1)
+  })
+
+  it("部分重复时默认只导入未重复的条目", async () => {
+    localStorage.setItem("ls_tips", JSON.stringify([existingTip]))
+    renderSettings()
+
+    parseAndPreview(mixedMarkdown)
+
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog).toHaveTextContent("其中 1 条与现有技巧内容相同")
+    expect(within(dialog).getByRole("button", { name: "全部导入 2 条" })).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "导入 1 条" }))
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "已导入 1 条技巧，跳过 1 条重复内容"
+    )
+    const stored = JSON.parse(localStorage.getItem("ls_tips"))
+    expect(stored).toHaveLength(2)
+    expect(stored.some((tip) => tip.title === "冰箱除味")).toBe(true)
+  })
+
+  it("也可以选择全部导入重复条目", async () => {
+    localStorage.setItem("ls_tips", JSON.stringify([existingTip]))
+    renderSettings()
+
+    parseAndPreview(mixedMarkdown)
+
+    const dialog = await screen.findByRole("dialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: "全部导入 2 条" }))
+
+    expect(await screen.findByRole("status")).toHaveTextContent("已导入 2 条技巧")
+    expect(JSON.parse(localStorage.getItem("ls_tips"))).toHaveLength(3)
   })
 })
