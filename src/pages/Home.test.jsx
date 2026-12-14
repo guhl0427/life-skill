@@ -519,8 +519,69 @@ describe("Home 搜索", () => {
   })
 })
 
-describe("Home 最近浏览", () => {
-  it("按浏览顺序展示最近浏览的技巧并支持清空", () => {
+describe("Home 未完成步骤", () => {
+  beforeEach(() => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "step-a",
+          title: "煮面三步",
+          content: "内容",
+          steps: ["烧水", "下面", "出锅"],
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+        {
+          id: "step-b",
+          title: "未开始的技巧",
+          content: "内容",
+          steps: ["一", "二"],
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+  })
+
+  it("展示进行中的步骤清单并可进入详情继续", () => {
+    localStorage.setItem("ls_step_progress", JSON.stringify({ "step-a": [0] }))
+
+    renderHomeWithDetail()
+
+    const region = screen.getByRole("region", { name: "继续未完成的步骤" })
+    expect(within(region).getByText("1 条进行中")).toBeInTheDocument()
+    const link = within(region).getByRole("link", { name: /煮面三步/ })
+    expect(link).toHaveTextContent("1/3 步")
+    expect(within(region).queryByText("未开始的技巧")).not.toBeInTheDocument()
+
+    fireEvent.click(link)
+
+    expect(screen.getByText("技巧详情页")).toBeInTheDocument()
+  })
+
+  it("没有进行中的步骤时不展示", () => {
+    renderHome()
+
+    expect(screen.queryByRole("region", { name: "继续未完成的步骤" })).not.toBeInTheDocument()
+  })
+
+  it("筛选状态下不展示进行中的步骤", () => {
+    localStorage.setItem("ls_step_progress", JSON.stringify({ "step-a": [0] }))
+
+    renderHome(["/?cat=cat-1"])
+
+    expect(screen.queryByRole("region", { name: "继续未完成的步骤" })).not.toBeInTheDocument()
+  })
+})
+
+describe("Home 最近浏览", () => {  it("按浏览顺序展示最近浏览的技巧并支持清空", () => {
     localStorage.setItem("ls_recent_tips", JSON.stringify(["tip-3", "tip-1"]))
 
     renderHome()
