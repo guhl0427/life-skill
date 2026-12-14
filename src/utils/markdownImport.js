@@ -201,6 +201,29 @@ function splitBlocks(text) {
   return blocks
 }
 
+// 标题与正文都一致视为同一条技巧，判断是否已存在时忽略大小写与多余空白
+function contentKey(item) {
+  const normalize = (value) =>
+    String(value || "").replace(/\s+/g, " ").trim().toLowerCase()
+  return normalize(item.title) + "\n" + normalize(item.content)
+}
+
+// 拆分出与现有技巧重复的条目，回收站中的技巧不参与比较，避免恢复后出现两份
+export function splitImportedTips(items, existingTips = []) {
+  const existing = new Set(
+    (Array.isArray(existingTips) ? existingTips : [])
+      .filter((tip) => tip && !tip.deletedAt)
+      .map(contentKey)
+  )
+  const fresh = []
+  const duplicates = []
+  for (const item of Array.isArray(items) ? items : []) {
+    if (existing.has(contentKey(item))) duplicates.push(item)
+    else fresh.push(item)
+  }
+  return { fresh, duplicates }
+}
+
 export function parseTipsMarkdown(text) {
   if (typeof text !== "string" || !text.trim()) return []
   const tips = []

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parseTipsMarkdown } from "./markdownImport"
+import { parseTipsMarkdown, splitImportedTips } from "./markdownImport"
 import { buildTipMarkdown, buildTipsMarkdown } from "./exportTip"
 
 const categoryMap = new Map([
@@ -104,5 +104,52 @@ describe("parseTipsMarkdown", () => {
     expect(
       parseTipsMarkdown("# LifeSkill 技巧集\n\n---\n\n## 1. 1. 煮蛋\n\n水开后再放蛋")[0].title
     ).toBe("1. 煮蛋")
+  })
+})
+
+describe("splitImportedTips", () => {
+  const existing = [
+    { id: "e1", title: "柠檬除水垢", content: "用柠檬酸浸泡水壶。" },
+    { id: "e2", title: "已删除的技巧", content: "回收站里的内容", deletedAt: 100 },
+  ]
+
+  it("标题与正文都相同的条目视为重复", () => {
+    const items = parseTipsMarkdown("# 柠檬除水垢\n\n用柠檬酸浸泡水壶。")
+    const { fresh, duplicates } = splitImportedTips(items, existing)
+
+    expect(fresh).toHaveLength(0)
+    expect(duplicates.map((item) => item.title)).toEqual(["柠檬除水垢"])
+  })
+
+  it("标题相同但正文不同时仍会导入", () => {
+    const items = parseTipsMarkdown("# 柠檬除水垢\n\n换成白醋同样有效。")
+    const { fresh, duplicates } = splitImportedTips(items, existing)
+
+    expect(duplicates).toHaveLength(0)
+    expect(fresh).toHaveLength(1)
+  })
+
+  it("正文的换行与多余空白不影响查重", () => {
+    const multiLine = [{ id: "e3", title: "多行内容", content: "第一行\n第二行" }]
+    const items = parseTipsMarkdown("# 多行内容\n\n第一行\n\n第二行")
+    const { duplicates } = splitImportedTips(items, multiLine)
+
+    expect(duplicates).toHaveLength(1)
+  })
+
+  it("回收站中的技巧不参与查重", () => {
+    const items = parseTipsMarkdown("# 已删除的技巧\n\n回收站里的内容")
+    const { fresh, duplicates } = splitImportedTips(items, existing)
+
+    expect(duplicates).toHaveLength(0)
+    expect(fresh).toHaveLength(1)
+  })
+
+  it("没有现有技巧时全部保留", () => {
+    const items = parseTipsMarkdown("# 新技巧\n\n新内容")
+    const { fresh, duplicates } = splitImportedTips(items, [])
+
+    expect(fresh).toHaveLength(1)
+    expect(duplicates).toHaveLength(0)
   })
 })
