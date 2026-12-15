@@ -519,6 +519,68 @@ describe("Home 搜索", () => {
   })
 })
 
+describe("Home 搜索相关度排序", () => {
+  const cardTitles = () =>
+    screen.getAllByRole("heading", { level: 3 }).map((el) => el.textContent)
+
+  beforeEach(() => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "title-hit",
+          title: "小苏打去油",
+          content: "厨房清洁",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: "content-hit",
+          title: "冰箱除味",
+          content: "用一卷卫生纸加小苏打",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+      ])
+    )
+  })
+
+  it("搜索时默认按相关度把标题命中的技巧排在前面", () => {
+    renderHome(["/?q=小苏打"])
+
+    expect(cardTitles()).toEqual(["小苏打去油", "冰箱除味"])
+  })
+
+  it("可切换为最新排序并按创建时间排列", () => {
+    renderHome(["/?q=小苏打"])
+
+    fireEvent.click(screen.getByLabelText("排序方式"))
+    fireEvent.click(screen.getByRole("option", { name: "最新" }))
+
+    expect(cardTitles()).toEqual(["冰箱除味", "小苏打去油"])
+  })
+
+  it("没有搜索词时不提供相关度选项", () => {
+    renderHome()
+
+    fireEvent.click(screen.getByLabelText("排序方式"))
+
+    expect(screen.queryByRole("option", { name: "相关度" })).not.toBeInTheDocument()
+  })
+
+  it("没有搜索词时即使地址带相关度参数也回退为最新", () => {
+    renderHome(["/?sort=relevance"])
+
+    expect(cardTitles()).toEqual(["冰箱除味", "小苏打去油"])
+  })
+})
+
 describe("Home 未完成步骤", () => {
   beforeEach(() => {
     localStorage.setItem(

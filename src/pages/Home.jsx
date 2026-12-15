@@ -6,12 +6,22 @@ import DailyTip from "../components/DailyTip"
 import FilterBar from "../components/FilterBar"
 import ConfirmDialog from "../components/ConfirmDialog"
 import Select from "../components/Select"
-import { matchesTip } from "../utils/search"
+import { matchesTip, sortByRelevance } from "../utils/search"
 import { readRecentTipIds, clearRecentTips } from "../utils/recentTips"
 import { listPendingStepProgress } from "../utils/stepProgress"
 import { downloadTipsMarkdown } from "../utils/exportTip"
 import Icon from "../components/Icon"
 import { btnOutline, btnDanger, btnSm, btnPrimary, pageTitle } from "../components/ui"
+
+const SORT_VALUES = ["relevance", "newest", "oldest", "title", "updated", "most", "least"]
+
+// 有关键词时默认按相关度排序；没有关键词时相关度没有意义，回退为最新
+function resolveSort(sortParam, query) {
+  const value = SORT_VALUES.includes(sortParam) ? sortParam : ""
+  if (value === "relevance") return query.trim() ? "relevance" : "newest"
+  if (value) return value
+  return query.trim() ? "relevance" : "newest"
+}
 
 export default function Home() {
   const {
@@ -32,7 +42,7 @@ export default function Home() {
   const untaggedOnly = searchParams.get("untagged") === "1"
   const neverUsedOnly = searchParams.get("usage") === "never"
   const sortParam = searchParams.get("sort")
-  const sort = ["newest", "oldest", "title", "updated", "most", "least"].includes(sortParam) ? sortParam : "newest"
+  const sort = useMemo(() => resolveSort(sortParam, search), [sortParam, search])
   const [deleteId, setDeleteId] = useState(null)
   const [notice, setNotice] = useState(() =>
     location.state?.deletedId ? "已移入回收站，可点击撤销" : ""
@@ -90,7 +100,9 @@ export default function Home() {
     if (search) {
       result = result.filter((t) => matchesTip(t, search, categoryMap, tagMap))
     }
-    if (sort === "newest") result.sort((a, b) => b.createdAt - a.createdAt)
+    if (sort === "relevance") {
+      result = sortByRelevance(result, search, categoryMap, tagMap)
+    } else if (sort === "newest") result.sort((a, b) => b.createdAt - a.createdAt)
     else if (sort === "oldest") result.sort((a, b) => a.createdAt - b.createdAt)
     else if (sort === "updated") result.sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt))
     else if (sort === "most") result.sort((a, b) => (b.usageCount || 0) - (a.usageCount || 0) || (b.lastUsedAt || 0) - (a.lastUsedAt || 0))
@@ -272,7 +284,9 @@ export default function Home() {
 
   const handleSortChange = (value) => {
     const params = new URLSearchParams(searchParams)
-    if (value === "newest") params.delete("sort")
+    const defaultValue = search.trim() ? "relevance" : "newest"
+    // 与当前默认排序一致时不写参数，保持地址栏简洁
+    if (value === defaultValue) params.delete("sort")
     else params.set("sort", value)
     setSearchParams(params)
   }
