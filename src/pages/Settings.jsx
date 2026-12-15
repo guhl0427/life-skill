@@ -9,7 +9,7 @@ import {
   saveSnapshot,
   SNAPSHOT_KEY,
 } from "../utils/backup"
-import { parseTipsMarkdown } from "../utils/markdownImport"
+import { parseTipsMarkdown, splitImportedTips } from "../utils/markdownImport"
 import { formatDate } from "../utils/format"
 import { btnOutline, field, pageTitle } from "../components/ui"
 
@@ -100,18 +100,28 @@ export default function Settings() {
       setNotice("没有识别到可导入的技巧，请确认标题以 # 或 ## 开头")
       return
     }
+    const { fresh } = splitImportedTips(parsed, tips)
+    if (fresh.length === 0) {
+      setNotice(`识别到 ${parsed.length} 条技巧，都与现有技巧内容相同，已跳过`)
+      return
+    }
     setPendingMarkdown(parsed)
   }
 
   // 按名称复用已有分类与标签，缺失的自动新建，再逐条追加技巧
-  const handleImportMarkdown = () => {
-    if (!pendingMarkdown) return
+  // items 由调用方决定是否已剔除与现有技巧重复的条目
+  const handleImportMarkdown = (items) => {
+    if (!items || items.length === 0) {
+      setPendingMarkdown(null)
+      setNotice("导入内容都与现有技巧相同，没有新增")
+      return
+    }
     const categoryIds = new Map(categories.map((cat) => [cat.name.trim().toLowerCase(), cat.id]))
     const tagIds = new Map(tags.map((tag) => [tag.name.trim().toLowerCase(), tag.id]))
     let createdCategories = 0
     let createdTags = 0
 
-    for (const item of [...pendingMarkdown].reverse()) {
+    for (const item of [...items].reverse()) {
       let categoryId = null
       if (item.categoryName) {
         const key = item.categoryName.toLowerCase()
@@ -151,12 +161,19 @@ export default function Settings() {
     const extras = []
     if (createdCategories > 0) extras.push(`新建 ${createdCategories} 个分类`)
     if (createdTags > 0) extras.push(`新建 ${createdTags} 个标签`)
+    const skipped = pendingMarkdown ? pendingMarkdown.length - items.length : 0
     setNotice(
-      `已导入 ${pendingMarkdown.length} 条技巧` + (extras.length > 0 ? "，" + extras.join("、") : "")
+      `已导入 ${items.length} 条技巧` +
+        (skipped > 0 ? `，跳过 ${skipped} 条重复内容` : "") +
+        (extras.length > 0 ? "，" + extras.join("、") : "")
     )
     setMarkdown("")
     setPendingMarkdown(null)
   }
+
+  const markdownSplit = pendingMarkdown
+    ? splitImportedTips(pendingMarkdown, tips)
+    : { fresh: [], duplicates: [] }
 
   const markdownPreview = pendingMarkdown
     ? pendingMarkdown.slice(0, 3).map((item) => `「${item.title}」`).join("、")
@@ -208,7 +225,7 @@ export default function Settings() {
         <section className="mt-6 rounded-sketch border-2 border-line bg-card p-5 shadow-ink">
           <h2 className="mb-1 font-display text-lg text-ink">从 Markdown 导入</h2>
           <p className="mb-4 text-sm leading-relaxed text-ink-soft">
-            把「导出 MD」得到的单条或合集内容粘贴到下方，也可以直接选择 .md 文件。导入会追加为新技巧，同名分类与标签自动复用，缺失的会新建。
+            把「导出 MD」得到的单条或合集内容粘贴到下方，也可以直接选择 .md 文件。导入会追加为新技巧，与现有技巧标题和内容都相同的条目默认跳过；同名分类与标签自动复用，缺失的会新建。
           </p>
           <textarea
             className={`${field} min-h-32 resize-y leading-relaxed`}
@@ -247,9 +264,21 @@ export default function Settings() {
       {pendingMarkdown && (
         <ConfirmDialog
           title="导入 Markdown"
-          message={`识别到 ${pendingMarkdown.length} 条技巧：${markdownPreview}${pendingMarkdown.length > 3 ? "…" : ""}。确认后会追加到现有数据，同名分类与标签自动复用。`}
-          confirmText={`导入 ${pendingMarkdown.length} 条`}
-          onConfirm={handleImportMarkdown}
+          message={
+            `识别到 ${pendingMarkdown.length} 条技巧：${markdownPreview}${pendingMarkdown.length > 3 ? "…" : ""}。` +
+            (markdownSplit.duplicates.length > 0
+              ? `其中 ${markdownSplit.duplicates.length} 条与现有技巧内容相同，默认跳过；`
+              : "") +
+            "确认后会追加到现有数据，同名分类与标签自动复用。"
+          }
+          confirmText={`导入 ${markdownSplit.fresh.length} 条`}
+          secondaryText={
+            markdownSplit.duplicates.length > 0
+              ? `全部导入 ${pendingMarkdown.length} 条`
+              : undefined
+          }
+          onSecondary={() => handleImportMarkdown(pendingMarkdown)}
+          onConfirm={() => handleImportMarkdown(markdownSplit.fresh)}
           onCancel={() => setPendingMarkdown(null)}
         />
       )}
