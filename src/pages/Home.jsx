@@ -8,7 +8,7 @@ import ConfirmDialog from "../components/ConfirmDialog"
 import Select from "../components/Select"
 import { matchesTip, sortByRelevance } from "../utils/search"
 import { readRecentTipIds, clearRecentTips } from "../utils/recentTips"
-import { listPendingStepProgress } from "../utils/stepProgress"
+import { listPendingStepProgress, buildStepProgress } from "../utils/stepProgress"
 import { downloadTipsMarkdown } from "../utils/exportTip"
 import Icon from "../components/Icon"
 import { btnOutline, btnDanger, btnSm, btnPrimary, pageTitle } from "../components/ui"
@@ -41,6 +41,7 @@ export default function Home() {
   const tagMode = searchParams.get("tagMode") === "any" ? "any" : "all"
   const untaggedOnly = searchParams.get("untagged") === "1"
   const neverUsedOnly = searchParams.get("usage") === "never"
+  const inProgressOnly = searchParams.get("steps") === "active"
   const sortParam = searchParams.get("sort")
   const sort = useMemo(() => resolveSort(sortParam, search), [sortParam, search])
   const [deleteId, setDeleteId] = useState(null)
@@ -82,6 +83,9 @@ export default function Home() {
     setNotice(`已记录「${tip.title}」的使用`)
   }
 
+  // 卡片上展示步骤进度，与首页提示共用同一份本地记录
+  const stepProgress = useMemo(() => buildStepProgress(tips), [tips])
+
   const filtered = useMemo(() => {
     let result = tips.filter((t) => !t.deletedAt)
     if (activeStarred) result = result.filter((t) => t.starred)
@@ -97,6 +101,13 @@ export default function Home() {
     }
     if (untaggedOnly) result = result.filter((t) => !(t.tagIds || []).length)
     if (neverUsedOnly) result = result.filter((t) => !(t.usageCount || 0))
+    // 只看勾选了部分步骤、还没做完的技巧
+    if (inProgressOnly) {
+      result = result.filter((t) => {
+        const progress = stepProgress.get(t.id)
+        return Boolean(progress) && progress.done < progress.total
+      })
+    }
     if (search) {
       result = result.filter((t) => matchesTip(t, search, categoryMap, tagMap))
     }
@@ -111,7 +122,7 @@ export default function Home() {
     // 置顶的技巧始终排在最前，其余保持当前排序
     result.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
     return result
-  }, [tips, activeCat, activeTags, tagMode, untaggedOnly, neverUsedOnly, search, sort, activeStarred, pinnedOnly, categoryMap, tagMap])
+  }, [tips, activeCat, activeTags, tagMode, untaggedOnly, neverUsedOnly, inProgressOnly, stepProgress, search, sort, activeStarred, pinnedOnly, categoryMap, tagMap])
 
   // 最近浏览按记录顺序取出仍存在的技巧，过滤已删除或已失效的条目
   const recentTips = useMemo(
@@ -132,7 +143,7 @@ export default function Home() {
   const visiblePendingSteps = pendingSteps.slice(0, 3)
 
   // 筛选条件变化时清空选中项，避免误删看不见的技巧
-  const selectionKey = [activeCat, activeTags.join(","), tagMode, untaggedOnly, activeStarred, pinnedOnly, neverUsedOnly, search].join("|")
+  const selectionKey = [activeCat, activeTags.join(","), tagMode, untaggedOnly, activeStarred, pinnedOnly, neverUsedOnly, inProgressOnly, search].join("|")
   const [selectionFilter, setSelectionFilter] = useState(selectionKey)
   if (selectionFilter !== selectionKey) {
     setSelectionFilter(selectionKey)
@@ -158,6 +169,14 @@ export default function Home() {
     const params = new URLSearchParams(searchParams)
     if (neverUsedOnly) params.delete("usage")
     else params.set("usage", "never")
+    setSearchParams(params)
+  }
+
+  // 切换“进行中”筛选，集中查看勾选了部分步骤的清单
+  const handleStepsChange = () => {
+    const params = new URLSearchParams(searchParams)
+    if (inProgressOnly) params.delete("steps")
+    else params.set("steps", "active")
     setSearchParams(params)
   }
 
@@ -213,6 +232,7 @@ export default function Home() {
     params.delete("tagMode")
     params.delete("untagged")
     params.delete("usage")
+    params.delete("steps")
     params.delete("q")
     setSearchParams(params)
   }
@@ -225,7 +245,7 @@ export default function Home() {
 
   const handleResetAll = () => {
     const params = new URLSearchParams(searchParams)
-    ;["cat", "starred", "pinned", "tag", "tagMode", "untagged", "usage", "q"].forEach((key) => params.delete(key))
+    ;["cat", "starred", "pinned", "tag", "tagMode", "untagged", "usage", "steps", "q"].forEach((key) => params.delete(key))
     setSearchParams(params)
   }
 
@@ -297,7 +317,7 @@ export default function Home() {
     setNotice(`已导出 ${filtered.length} 条技巧为 Markdown`)
   }
 
-  const hasFilters = Boolean(search || activeCat || activeStarred || pinnedOnly || neverUsedOnly || activeTags.length || untaggedOnly)
+  const hasFilters = Boolean(search || activeCat || activeStarred || pinnedOnly || neverUsedOnly || inProgressOnly || activeTags.length || untaggedOnly)
 
   return (
     <div>
@@ -349,7 +369,10 @@ export default function Home() {
           </div>
           {pendingSteps.length > visiblePendingSteps.length && (
             <p className="mt-2 text-xs text-ink-faint">
-              还有 {pendingSteps.length - visiblePendingSteps.length} 条未完成，搜索或按分类找到后可继续勾选。
+              还有 {pendingSteps.length - visiblePendingSteps.length} 条未完成，
+              <Link to="/?steps=active" className="text-primary hover:underline">
+                查看全部进行中 →
+              </Link>
             </p>
           )}
         </section>
@@ -399,6 +422,9 @@ export default function Home() {
         onPinnedChange={handlePinnedChange}
         neverUsed={neverUsedOnly}
         onNeverUsedChange={handleUsageChange}
+        inProgress={inProgressOnly}
+        onInProgressChange={handleStepsChange}
+        inProgressCount={pendingSteps.length}
         activeTags={activeTags}
         tagMode={tagMode}
         onTagModeChange={handleTagModeChange}
@@ -556,6 +582,7 @@ export default function Home() {
               selectable={selectMode}
               selected={selectedIds.includes(tip.id)}
               onSelect={toggleSelect}
+              stepProgress={stepProgress.get(tip.id)}
             />
           ))}
         </div>
