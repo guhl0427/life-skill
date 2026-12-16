@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest"
 import {
   getKeywords,
   getMatchExcerpt,
+  getRelevanceScore,
   getSnippet,
   matchesTip,
+  sortByRelevance,
   splitByKeywords,
 } from "./search"
 
@@ -48,6 +50,56 @@ describe("matchesTip", () => {
   it("可以搜索到仅出现在步骤中的关键词", () => {
     expect(matchesTip(richTip, "静置十分钟", categoryMap, tagMap)).toBe(true)
     expect(matchesTip(richTip, "不存在的步骤", categoryMap, tagMap)).toBe(false)
+  })
+})
+
+describe("getRelevanceScore", () => {
+  it("标题命中的权重高于标签与正文命中", () => {
+    const byTitle = { id: "a", title: "省钱小窍门", content: "", categoryId: null, tagIds: [] }
+    const byTag = { id: "b", title: "收纳盒子", content: "", categoryId: null, tagIds: ["tag-1"] }
+    const byContent = { id: "c", title: "冰箱除味", content: "省钱又省事", categoryId: null, tagIds: [] }
+
+    const titleScore = getRelevanceScore(byTitle, "省钱", categoryMap, tagMap)
+    const tagScore = getRelevanceScore(byTag, "省钱", categoryMap, tagMap)
+    const contentScore = getRelevanceScore(byContent, "省钱", categoryMap, tagMap)
+
+    expect(titleScore).toBeGreaterThan(tagScore)
+    expect(tagScore).toBeGreaterThan(contentScore)
+    expect(contentScore).toBeGreaterThan(0)
+  })
+
+  it("标题与查询完全一致时额外加分", () => {
+    const exact = { id: "a", title: "厨房收纳", content: "", categoryId: null, tagIds: [] }
+    const partial = { id: "b", title: "厨房收纳小技巧", content: "", categoryId: null, tagIds: [] }
+
+    expect(getRelevanceScore(exact, "厨房收纳", categoryMap, tagMap)).toBeGreaterThan(
+      getRelevanceScore(partial, "厨房收纳", categoryMap, tagMap)
+    )
+  })
+
+  it("多个关键词分别命中不同字段时得分累加", () => {
+    const score = getRelevanceScore(richTip, "厨房 省钱", categoryMap, tagMap)
+
+    expect(score).toBeGreaterThan(getRelevanceScore(richTip, "厨房", categoryMap, tagMap))
+  })
+
+  it("没有命中或查询为空时返回 0", () => {
+    expect(getRelevanceScore(tip, "不存在", categoryMap, tagMap)).toBe(0)
+    expect(getRelevanceScore(tip, "   ", categoryMap, tagMap)).toBe(0)
+  })
+})
+
+describe("sortByRelevance", () => {
+  it("按得分降序排列，同分时较新的在前且不修改原数组", () => {
+    const older = { id: "older", title: "省钱妙招", content: "", categoryId: null, tagIds: [], createdAt: 1 }
+    const newer = { id: "newer", title: "省钱窍门", content: "", categoryId: null, tagIds: [], createdAt: 2 }
+    const weak = { id: "weak", title: "收纳盒子", content: "顺便省点钱", categoryId: null, tagIds: [], createdAt: 3 }
+    const tips = [weak, older, newer]
+
+    const sorted = sortByRelevance(tips, "省钱", categoryMap, tagMap)
+
+    expect(sorted.map((item) => item.id)).toEqual(["newer", "older", "weak"])
+    expect(tips.map((item) => item.id)).toEqual(["weak", "older", "newer"])
   })
 })
 

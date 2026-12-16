@@ -33,6 +33,77 @@ export function matchesTip(tip, query, categoryMap, tagMap) {
   return keywords.every((keyword) => haystack.includes(keyword))
 }
 
+// 相关度权重：标题最能代表技巧主题，其次是分类与标签，正文等长文本权重最低，
+// 避免长正文里的偶然命中盖过标题命中
+const RELEVANCE_FIELDS = [
+  { key: "title", weight: 60 },
+  { key: "category", weight: 30 },
+  { key: "tags", weight: 25 },
+  { key: "content", weight: 14 },
+  { key: "steps", weight: 10 },
+  { key: "materials", weight: 10 },
+  { key: "notes", weight: 8 },
+  { key: "scenario", weight: 8 },
+  { key: "duration", weight: 6 },
+  { key: "difficulty", weight: 6 },
+]
+
+const TITLE_EXACT_BONUS = 40
+
+function buildScoreFields(tip, categoryMap, tagMap) {
+  const cat = categoryMap?.get(tip.categoryId)
+  const tagNames = (tip.tagIds || [])
+    .map((id) => tagMap?.get(id)?.name || "")
+    .filter(Boolean)
+  return {
+    title: tip.title || "",
+    category: cat?.name || "",
+    tags: tagNames.join(" "),
+    content: tip.content || "",
+    steps: (tip.steps || []).join("；"),
+    materials: (tip.materials || []).join("、"),
+    notes: tip.notes || "",
+    scenario: tip.scenario || "",
+    duration: tip.duration || "",
+    difficulty: tip.difficulty || "",
+  }
+}
+
+// 计算搜索相关度得分，供搜索结果按相关度排序使用
+export function getRelevanceScore(tip, query, categoryMap, tagMap) {
+  const keywords = getKeywords(query)
+  if (!tip || keywords.length === 0) return 0
+
+  const fields = buildScoreFields(tip, categoryMap, tagMap)
+  let score = 0
+  for (const field of RELEVANCE_FIELDS) {
+    const text = fields[field.key].toLowerCase()
+    if (!text) continue
+    for (const keyword of keywords) {
+      if (text.includes(keyword)) score += field.weight
+    }
+  }
+  // 标题与查询完全一致时额外加分，让精确命中的技巧排在最前
+  if (fields.title.trim().toLowerCase() === (query || "").trim().toLowerCase()) {
+    score += TITLE_EXACT_BONUS
+  }
+  return score
+}
+
+// 按相关度排序，同分时较新的技巧在前
+export function sortByRelevance(tips, query, categoryMap, tagMap) {
+  const scores = new Map(
+    tips.map((tip) => [tip.id, getRelevanceScore(tip, query, categoryMap, tagMap)])
+  )
+  return tips
+    .slice()
+    .sort(
+      (a, b) =>
+        (scores.get(b.id) || 0) - (scores.get(a.id) || 0) ||
+        (b.createdAt || 0) - (a.createdAt || 0)
+    )
+}
+
 // 找出命中关键词最多的字段，返回字段名与摘要，用于解释卡片为何匹配
 export function getMatchExcerpt(tip, query, categoryMap, tagMap, maxLength = 90) {
   const keywords = getKeywords(query)

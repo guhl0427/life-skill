@@ -257,6 +257,8 @@ export default function FilterBar({
         value={sort}
         onChange={onSortChange}
         options={[
+          // 只有搜索时相关度才有意义，避免无关键词时出现无用的排序项
+          ...(search ? [{ value: "relevance", label: "相关度" }] : []),
           { value: "newest", label: "最新" },
           { value: "updated", label: "最近更新" },
           { value: "most", label: "最常用" },
