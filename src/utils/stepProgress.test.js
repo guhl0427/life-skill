@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import {
+  buildStepProgress,
   clearStepProgress,
   listPendingStepProgress,
   readStepProgress,
@@ -73,6 +74,41 @@ describe("stepProgress", () => {
 
     expect(readStepProgress("tip-1", 3)).toEqual([])
     expect(toggleStepProgress("tip-1", 0, 3)).toEqual([0])
+  })
+})
+
+describe("buildStepProgress", () => {
+  const tips = [
+    { id: "tip-a", title: "两步技巧", steps: ["一", "二"] },
+    { id: "tip-b", title: "四步技巧", steps: ["一", "二", "三", "四"] },
+    { id: "tip-c", title: "没有步骤", steps: [] },
+    { id: "tip-d", title: "已删除技巧", steps: ["一", "二"], deletedAt: 100 },
+  ]
+
+  it("返回已勾选过步骤的技巧进度", () => {
+    toggleStepProgress("tip-a", 0, 2)
+    toggleStepProgress("tip-b", 0, 4)
+
+    const progress = buildStepProgress(tips)
+    expect(progress.get("tip-a")).toEqual({ done: 1, total: 2, ratio: 0.5 })
+    expect(progress.get("tip-b")).toEqual({ done: 1, total: 4, ratio: 0.25 })
+  })
+
+  it("跳过未开始、无步骤与已删除的技巧", () => {
+    toggleStepProgress("tip-b", 0, 4)
+    toggleStepProgress("tip-d", 0, 2)
+
+    expect([...buildStepProgress(tips).keys()]).toEqual(["tip-b"])
+  })
+
+  it("步骤数量减少后按有效下标计算完成度", () => {
+    localStorage.setItem("ls_step_progress", JSON.stringify({ "tip-a": [0, 2, 3] }))
+
+    expect(buildStepProgress(tips).get("tip-a")).toEqual({ done: 1, total: 2, ratio: 0.5 })
+  })
+
+  it("参数非法时返回空进度", () => {
+    expect(buildStepProgress(null).size).toBe(0)
   })
 })
 
