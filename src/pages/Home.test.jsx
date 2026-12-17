@@ -643,6 +643,84 @@ describe("Home 未完成步骤", () => {
   })
 })
 
+describe("Home 步骤进行中筛选", () => {
+  beforeEach(() => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "step-a",
+          title: "煮面三步",
+          content: "内容",
+          steps: ["烧水", "下面", "出锅"],
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: 3,
+          updatedAt: 3,
+        },
+        {
+          id: "step-b",
+          title: "未开始的技巧",
+          content: "内容",
+          steps: ["一", "二"],
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+        {
+          id: "step-c",
+          title: "已完成的技巧",
+          content: "内容",
+          steps: ["一", "二"],
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+    localStorage.setItem("ls_step_progress", JSON.stringify({ "step-a": [0], "step-c": [0, 1] }))
+  })
+
+  it("通过链接只展示进行中的步骤清单", () => {
+    renderHome(["/?steps=active"])
+
+    expect(within(cardGrid()).getByText("煮面三步")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("未开始的技巧")).not.toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("已完成的技巧")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /进行中/ })).toHaveAttribute("aria-pressed", "true")
+  })
+
+  it("在卡片上展示步骤完成进度", () => {
+    renderHome()
+
+    const partialCard = within(cardGrid()).getByText("煮面三步").closest(".tip-card")
+    expect(within(partialCard).getByText("步骤 1/3")).toBeInTheDocument()
+
+    const untouchedCard = within(cardGrid()).getByText("未开始的技巧").closest(".tip-card")
+    expect(within(untouchedCard).queryByText(/步骤/)).not.toBeInTheDocument()
+  })
+
+  it("点击进行中可切换筛选，并通过全部恢复", () => {
+    renderHome()
+
+    fireEvent.click(screen.getByRole("button", { name: /进行中/ }))
+
+    expect(within(cardGrid()).getByText("煮面三步")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("已完成的技巧")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /进行中/ })).toHaveAttribute("aria-pressed", "true")
+
+    fireEvent.click(screen.getByRole("button", { name: "全部" }))
+
+    expect(within(cardGrid()).getByText("已完成的技巧")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /进行中/ })).toHaveAttribute("aria-pressed", "false")
+  })
+})
+
 describe("Home 最近浏览", () => {  it("按浏览顺序展示最近浏览的技巧并支持清空", () => {
     localStorage.setItem("ls_recent_tips", JSON.stringify(["tip-3", "tip-1"]))
 

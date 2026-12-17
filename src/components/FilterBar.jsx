@@ -22,6 +22,9 @@ export default function FilterBar({
   onPinnedChange,
   neverUsed,
   onNeverUsedChange,
+  inProgress,
+  onInProgressChange,
+  inProgressCount = 0,
   activeTags,
   tagMode = "all",
   onTagModeChange,
@@ -44,7 +47,7 @@ export default function FilterBar({
   const barRef = useRef(null)
   const tagButtonRef = useRef(null)
   const tagPanelRef = useRef(null)
-  const isAll = !activeCat && !activeStarred && !pinned && !neverUsed && activeTags.length === 0 && !untagged && !uncategorized && !search
+  const isAll = !activeCat && !activeStarred && !pinned && !neverUsed && !inProgress && activeTags.length === 0 && !untagged && !uncategorized && !search
 
   // 吸附到顶部时切换为单行 + 横向滚动
   useEffect(() => {
@@ -168,6 +171,18 @@ export default function FilterBar({
             title="只看还没有记录过使用的技巧"
           >
             🌱 未用过
+          </button>
+          <button
+            type="button"
+            className={`${chipBase} ${inProgress ? chipActive : chipIdle}`}
+            onClick={() => onInProgressChange?.()}
+            aria-pressed={!!inProgress}
+            title="只看勾选了部分步骤、还没做完的技巧"
+          >
+            🧩 进行中
+            {inProgressCount > 0 && (
+              <span className="ml-0.5 text-[11px] tabular-nums opacity-60">{inProgressCount}</span>
+            )}
           </button>
           <button
             type="button"

@@ -14,7 +14,7 @@ function highlightText(text, query) {
   )
 }
 
-export default function TipCard({ tip, search, showActions, onDelete, onUse, selectable, selected, onSelect }) {
+export default function TipCard({ tip, search, showActions, onDelete, onUse, selectable, selected, onSelect, stepProgress }) {
   const { categoryMap, tagMap, toggleStar, togglePin, duplicateTip } = useApp()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -139,8 +139,8 @@ export default function TipCard({ tip, search, showActions, onDelete, onUse, sel
           {cardBody}
         </Link>
       )}
-      {tipTags.length > 0 && (
-        <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1">
+      {(tipTags.length > 0 || stepProgress) && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
           {tipTags.map((t) =>
             selectable ? (
               <span key={t.id} className="text-xs text-ink-faint">
@@ -155,6 +155,18 @@ export default function TipCard({ tip, search, showActions, onDelete, onUse, sel
                 #{search ? highlightText(t.name, search) : t.name}
               </Link>
             )
+          )}
+          {stepProgress && (
+            <span
+              title={`步骤已完成 ${stepProgress.done}/${stepProgress.total}`}
+              className={
+                "flex items-center gap-1 text-xs tabular-nums " +
+                (stepProgress.done >= stepProgress.total ? "text-primary" : "text-ink-faint")
+              }
+            >
+              <span aria-hidden="true">🧩</span>
+              步骤 {stepProgress.done}/{stepProgress.total}
+            </span>
           )}
         </div>
       )}
