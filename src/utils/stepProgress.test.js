@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import {
+  applyStepProgress,
   buildStepProgress,
   clearStepProgress,
   listPendingStepProgress,
   readStepProgress,
+  readStepProgressMap,
   toggleStepProgress,
 } from "./stepProgress"
 
@@ -151,5 +153,63 @@ describe("listPendingStepProgress", () => {
   it("没有记录或参数非法时返回空数组", () => {
     expect(listPendingStepProgress(tips)).toEqual([])
     expect(listPendingStepProgress(null)).toEqual([])
+  })
+})
+
+const backupTips = [
+  { id: "tip-a", steps: ["一", "二"] },
+  { id: "tip-b", steps: ["一", "二", "三"] },
+  { id: "tip-c", steps: [] },
+]
+
+describe("readStepProgressMap", () => {
+  it("导出所有有效的步骤进度", () => {
+    toggleStepProgress("tip-a", 0, 2)
+    toggleStepProgress("tip-b", 1, 3)
+
+    expect(readStepProgressMap(backupTips)).toEqual({ "tip-a": [0], "tip-b": [1] })
+  })
+
+  it("跳过无步骤、越界与已不存在的技巧", () => {
+    localStorage.setItem(
+      "ls_step_progress",
+      JSON.stringify({ "tip-a": [0, 5], "tip-c": [0], gone: [0] })
+    )
+
+    expect(readStepProgressMap(backupTips)).toEqual({ "tip-a": [0] })
+  })
+
+  it("参数非法时返回空对象", () => {
+    expect(readStepProgressMap(null)).toEqual({})
+  })
+})
+
+describe("applyStepProgress", () => {
+  it("写入备份中的进度并返回恢复数量", () => {
+    expect(applyStepProgress({ "tip-a": [1] }, backupTips)).toBe(1)
+    expect(readStepProgress("tip-a", 2)).toEqual([1])
+  })
+
+  it("保留备份之外的技巧进度", () => {
+    toggleStepProgress("tip-b", 2, 3)
+
+    applyStepProgress({ "tip-a": [0] }, backupTips)
+
+    expect(JSON.parse(localStorage.getItem("ls_step_progress"))).toEqual({
+      "tip-b": [2],
+      "tip-a": [0],
+    })
+  })
+
+  it("忽略不存在的技巧并丢弃越界下标", () => {
+    expect(applyStepProgress({ gone: [0], "tip-a": [0, 9] }, backupTips)).toBe(1)
+    expect(readStepProgress("tip-a", 2)).toEqual([0])
+  })
+
+  it("没有有效进度时不写入", () => {
+    expect(applyStepProgress({ gone: [0] }, backupTips)).toBe(0)
+    expect(applyStepProgress(null, backupTips)).toBe(0)
+    expect(applyStepProgress({ "tip-a": [0] }, null)).toBe(0)
+    expect(localStorage.getItem("ls_step_progress")).toBeNull()
   })
 })
