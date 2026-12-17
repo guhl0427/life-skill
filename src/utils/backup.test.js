@@ -149,10 +149,54 @@ describe("自动备份快照", () => {
 })
 
 describe("buildBackup", () => {
-  it("包含数据与版本信息", () => {
-    const data = buildBackup({ tips: [], categories: [], tags: [] })
+  it("包含数据、步骤进度与版本信息", () => {
+    const data = buildBackup({
+      tips: [],
+      categories: [],
+      tags: [],
+      stepProgress: { "tip-1": [0] },
+    })
     expect(data.app).toBe("lifeskill")
-    expect(data.version).toBe(1)
+    expect(data.version).toBe(2)
+    expect(data.stepProgress).toEqual({ "tip-1": [0] })
     expect(typeof data.exportedAt).toBe("string")
+  })
+
+  it("没有步骤进度时导出空对象", () => {
+    expect(buildBackup({ tips: [], categories: [], tags: [] }).stepProgress).toEqual({})
+  })
+})
+
+describe("parseBackup 步骤进度", () => {
+  const rawWith = (stepProgress) =>
+    JSON.stringify({
+      tips: [{ id: "tip-1", title: "标题", content: "", steps: ["一", "二"] }],
+      categories: [],
+      tags: [],
+      stepProgress,
+    })
+
+  it("保留有效进度并清洗非法下标", () => {
+    const result = parseBackup(rawWith({ "tip-1": [0, 5, 0, "1"], gone: [0] }))
+
+    expect(result.stepProgress).toEqual({ "tip-1": [0] })
+  })
+
+  it("旧备份没有该字段时返回空对象", () => {
+    expect(parseBackup(rawWith(undefined)).stepProgress).toEqual({})
+    expect(parseBackup(rawWith([])).stepProgress).toEqual({})
+  })
+
+  it("技巧不存在或没有步骤时跳过对应进度", () => {
+    const result = parseBackup(
+      JSON.stringify({
+        tips: [{ id: "tip-1", title: "无步骤技巧", content: "" }],
+        categories: [],
+        tags: [],
+        stepProgress: { "tip-1": [0], "tip-2": [0] },
+      })
+    )
+
+    expect(result.stepProgress).toEqual({})
   })
 })

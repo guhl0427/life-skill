@@ -35,6 +35,78 @@ describe("Settings 数据备份", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent(/已导出 \d+ 条技巧/)
   })
+
+  it("导出备份包含步骤清单进度", async () => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "tip-step",
+          title: "有步骤的技巧",
+          content: "",
+          steps: ["一", "二"],
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+    localStorage.setItem("ls_step_progress", JSON.stringify({ "tip-step": [1] }))
+    renderSettings()
+
+    fireEvent.click(screen.getByRole("button", { name: "导出备份" }))
+
+    const blob = URL.createObjectURL.mock.calls[0][0]
+    const payload = JSON.parse(await blob.text())
+    expect(payload.stepProgress).toEqual({ "tip-step": [1] })
+    expect(await screen.findByRole("status")).toHaveTextContent("已导出 1 条技巧")
+  })
+})
+
+describe("Settings 备份导入步骤进度", () => {
+  const backup = {
+    app: "lifeskill",
+    version: 2,
+    exportedAt: "2026-12-18T00:00:00.000Z",
+    tips: [
+      {
+        id: "tip-step",
+        title: "有步骤的技巧",
+        content: "",
+        steps: ["一", "二"],
+        categoryId: null,
+        tagIds: [],
+        starred: false,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ],
+    categories: [],
+    tags: [],
+    stepProgress: { "tip-step": [0] },
+  }
+
+  it("导入备份后恢复对应技巧的步骤进度", async () => {
+    const { container } = renderSettings()
+    const file = new File([JSON.stringify(backup)], "lifeskill.json", {
+      type: "application/json",
+    })
+
+    fireEvent.change(container.querySelector('input[accept="application/json,.json"]'), {
+      target: { files: [file] },
+    })
+
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog).toHaveTextContent("备份中的 1 条步骤进度会一并恢复。")
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "覆盖并导入" }))
+
+    expect(await screen.findByRole("status")).toHaveTextContent("恢复 1 条步骤进度")
+    expect(JSON.parse(localStorage.getItem("ls_step_progress"))).toEqual({ "tip-step": [0] })
+    expect(JSON.parse(localStorage.getItem("ls_tips")).map((tip) => tip.id)).toEqual(["tip-step"])
+  })
 })
 
 const markdown = [
