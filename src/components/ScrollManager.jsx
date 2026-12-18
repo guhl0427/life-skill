@@ -36,14 +36,17 @@ export default function ScrollManager() {
     window.addEventListener("scroll", save, { passive: true })
     return () => {
       window.removeEventListener("scroll", save)
-      save()
+      // 离开页面时新页面内容可能更短，浏览器会把 scrollY 钳制为 0；
+      // 这里不再写入，保留最后一次真实滚动时记录的位置，避免返回首页时位置被清零
     }
   }, [pathname, search])
 
   useLayoutEffect(() => {
     const prevPath = prevPathRef.current
     prevPathRef.current = pathname
-    const pathChanged = prevPath !== null && prevPath !== pathname
+    // 首次挂载不干预滚动，交给浏览器恢复刷新前的滚动位置
+    if (prevPath === null) return
+    const pathChanged = prevPath !== pathname
     const key = scrollKey(pathname, search)
 
     if (pathname === "/" && pathChanged) {

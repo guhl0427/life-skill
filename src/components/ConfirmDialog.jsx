@@ -49,7 +49,7 @@ export default function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgb(74_66_56_/_0.28)] backdrop-blur-[2px] animate-[fadeIn_0.2s_ease-out] dark:bg-[rgb(0_0_0_/_0.6)]"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-[3px] animate-[fadeIn_0.2s_ease-out] dark:bg-black/65"
       onClick={onCancel}
     >
       <div
@@ -58,11 +58,12 @@ export default function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
-        className="w-[90%] max-w-[380px] rotate-[-0.3deg] animate-[slideUp_0.3s_var(--spring)] rounded-sketch-lg border-2 border-line bg-card p-7 shadow-ink-hover"
+        className="relative w-[90%] max-w-[400px] rotate-[-0.3deg] animate-[slideUp_0.3s_var(--spring)] rounded-sketch-lg border-[1.5px] border-line bg-card p-7 shadow-ink-hover"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 id={titleId} className="mb-2 font-display text-lg text-ink">{title}</h3>
-        <p id={descId} className="mb-5 text-sm text-ink-soft">{message}</p>
+        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 rounded-t-[17px] bg-accent/70" />
+        <h3 id={titleId} className="mb-2 font-display text-[19px] text-ink">{title}</h3>
+        <p id={descId} className="mb-6 text-sm leading-relaxed text-ink-soft">{message}</p>
         <div className="flex justify-end gap-2.5 max-md:flex-col-reverse">
           <button ref={cancelRef} className={`${btnOutline} max-md:w-full`} onClick={onCancel}>
             取消

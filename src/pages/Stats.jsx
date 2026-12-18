@@ -1,18 +1,53 @@
 import { useMemo } from "react"
 import { Link } from "react-router-dom"
 import { useApp } from "../context/useApp"
-import { pageTitle, btnPrimary } from "../components/ui"
+import { pageTitle, pageEyebrow, pageSubtitle, btnPrimary } from "../components/ui"
 import { formatDate } from "../utils/format"
 import { buildActivityStreak, buildActivityHeatmap, buildWeekActivity } from "../utils/usageActivity"
 
 // 热力图色阶：0 为无记录，1-4 表示当天活动量由少到多
 const HEAT_LEVELS = [
   "border border-line-soft bg-paper-deep",
-  "bg-primary/20",
-  "bg-primary/40",
-  "bg-primary/60",
+  "bg-primary/25",
+  "bg-primary/45",
+  "bg-primary/70",
   "bg-primary",
 ]
+
+const rankCard =
+  "group flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-2.5 text-sm shadow-[2px_3px_0_var(--line-soft)] transition-all duration-200 hover:-translate-y-px hover:border-primary hover:shadow-ink"
+
+function StatCard({ value, label, note, accent = "bg-primary", hero = false }) {
+  return (
+    <div
+      className={
+        "relative overflow-hidden rounded-sketch-lg border-[1.5px] px-4 py-4 text-center " +
+        (hero
+          ? "hero-panel border-hero-deep"
+          : "border-line bg-card shadow-ink")
+      }
+    >
+      {!hero && (
+        <span aria-hidden="true" className={"absolute left-4 right-4 top-0 h-[3px] rounded-b-full opacity-70 " + accent} />
+      )}
+      <div
+        className={
+          "font-display text-[30px] leading-tight tabular-nums max-[480px]:text-[24px] " +
+          (hero ? "text-hero-ink" : "text-primary")
+        }
+      >
+        {value}
+      </div>
+      <div className={"mt-1 text-xs tracking-wider " + (hero ? "text-hero-muted" : "text-ink-soft")}>{label}</div>
+      {note && (
+        <div className={"mt-0.5 text-[11px] tabular-nums " + (hero ? "text-hero-faint" : "text-ink-faint")}>{note}</div>
+      )}
+    </div>
+  )
+}
+
+const quickLink =
+  "group flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-[2px_3px_0_var(--line-soft)] transition-all duration-200 hover:-translate-y-px hover:border-primary hover:shadow-ink"
 
 export default function Stats() {
   const { tips, categories, tags } = useApp()
@@ -102,10 +137,13 @@ export default function Stats() {
 
   if (stats.total === 0) {
     return (
-      <div>
-        <h1 className={`${pageTitle} mb-6`}><span className="hand-underline">统计看板</span></h1>
-        <div className="px-5 py-16 text-center">
-          <div className="mb-3 text-3xl">📊</div>
+      <div className="page-enter">
+        <div className="mb-6">
+          <p className={pageEyebrow}>Activity Ledger</p>
+          <h1 className={pageTitle}><span className="hand-underline">统计看板</span></h1>
+        </div>
+        <div className="rounded-sketch-lg border-2 border-dashed border-line bg-card/60 px-5 py-16 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 -rotate-3 items-center justify-center rounded-full border-2 border-dashed border-line bg-paper-deep text-3xl shadow-[2px_3px_0_var(--line-soft)]">📊</div>
           <h3 className="mb-4 font-display text-xl text-ink">还没有技巧</h3>
           <Link to="/tips/new" className={btnPrimary}>新建技巧</Link>
         </div>
@@ -118,56 +156,42 @@ export default function Stats() {
   const weekdayLabels = stats.heatmap.columns[0]?.days.map((day) => day.weekday) || []
 
   return (
-    <div>
-      <h1 className={`${pageTitle} mb-6`}><span className="hand-underline">统计看板</span></h1>
-
-      <div className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-sketch-lg border-2 border-line bg-line-soft shadow-ink md:grid-cols-4">
-        <div className="bg-card px-4 py-4 text-center">
-          <div className="font-display text-[26px] leading-tight tabular-nums text-primary max-[480px]:text-[22px]">{stats.total}</div>
-          <div className="mt-1 text-xs text-ink-soft">总技巧数</div>
-        </div>
-        <div className="bg-card px-4 py-4 text-center">
-          <div className="font-display text-[26px] leading-tight tabular-nums text-primary max-[480px]:text-[22px]">{categories.length}</div>
-          <div className="mt-1 text-xs text-ink-soft">分类数</div>
-        </div>
-        <div className="bg-card px-4 py-4 text-center">
-          <div className="font-display text-[26px] leading-tight tabular-nums text-primary max-[480px]:text-[22px]">{tags.length}</div>
-          <div className="mt-1 text-xs text-ink-soft">标签数</div>
-        </div>
-        <div className="bg-card px-4 py-4 text-center">
-          <div className="font-display text-[26px] leading-tight tabular-nums text-primary max-[480px]:text-[22px]">{stats.starred}</div>
-          <div className="mt-1 text-xs text-ink-soft">已收藏</div>
-        </div>
+    <div className="page-enter">
+      <div className="mb-6">
+        <p className={pageEyebrow}>Activity Ledger</p>
+        <h1 className={pageTitle}><span className="hand-underline">统计看板</span></h1>
+        <p className={pageSubtitle}>看看这段时间攒下了多少小聪明，又真正用上了多少。</p>
       </div>
 
-      <h2 className="mb-4 font-display text-lg text-ink">使用情况</h2>
-      <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-sketch-lg border-2 border-line bg-line-soft shadow-ink md:grid-cols-4">
-        <div className="bg-card px-4 py-4 text-center">
-          <div className="font-display text-[22px] leading-tight tabular-nums text-primary">{stats.totalUsage}</div>
-          <div className="mt-1 text-xs text-ink-soft">累计使用次数</div>
-        </div>
-        <div className="bg-card px-4 py-4 text-center">
-          <div className="font-display text-[22px] leading-tight tabular-nums text-primary">{stats.usedTips}</div>
-          <div className="mt-1 text-xs text-ink-soft">用过的技巧</div>
-        </div>
-        <div className="bg-card px-4 py-4 text-center">
-          <div className="font-display text-[22px] leading-tight tabular-nums text-primary">{stats.neverUsed}</div>
-          <div className="mt-1 text-xs text-ink-soft">从未使用</div>
-        </div>
-        <div className="bg-card px-4 py-4 text-center">
-          <div className="font-display text-[22px] leading-tight tabular-nums text-primary">{stats.streak.current}</div>
-          <div className="mt-1 text-xs text-ink-soft">连续活跃天数</div>
-          <div className="mt-0.5 text-[11px] tabular-nums text-ink-faint">历史最长 {stats.streak.best} 天</div>
-        </div>
+      <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatCard value={stats.total} label="总技巧数" hero />
+        <StatCard value={categories.length} label="分类数" accent="bg-accent" />
+        <StatCard value={tags.length} label="标签数" accent="bg-accent" />
+        <StatCard value={stats.starred} label="已收藏" accent="bg-primary" />
       </div>
 
-      <h2 className="mb-4 font-display text-lg text-ink">最近 7 天</h2>
-      <div className="mb-8 rounded-sketch-lg border-2 border-line bg-card p-4 shadow-ink max-[480px]:p-3">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <h2 className="mb-3.5 font-display text-lg text-ink">使用情况</h2>
+      <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatCard value={stats.totalUsage} label="累计使用次数" accent="bg-accent" />
+        <StatCard value={stats.usedTips} label="用过的技巧" accent="bg-primary" />
+        <StatCard value={stats.neverUsed} label="从未使用" accent="bg-primary" />
+        <StatCard
+          value={stats.streak.current}
+          label="连续活跃天数"
+          note={`历史最长 ${stats.streak.best} 天`}
+          accent="bg-accent"
+        />
+      </div>
+
+      <h2 className="mb-3.5 font-display text-lg text-ink">最近 7 天</h2>
+      <div className="mb-8 rounded-sketch-lg border-[1.5px] border-line bg-card p-5 shadow-ink max-[480px]:p-3.5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="text-sm text-ink-soft">
             新增 {stats.week.createdTotal} 条 · 使用 {stats.week.usedTotal} 次
           </p>
-          <p className="text-xs tabular-nums text-ink-faint">活跃 {stats.week.activeDays} / 7 天</p>
+          <p className="rounded-full bg-paper-deep px-2.5 py-0.5 text-xs tabular-nums text-ink-faint">
+            活跃 {stats.week.activeDays} / 7 天
+          </p>
         </div>
         {stats.week.createdTotal + stats.week.usedTotal === 0 && (
           <p className="mb-3 text-xs text-ink-faint">最近 7 天还没有新增或使用记录。</p>
@@ -179,13 +203,13 @@ export default function Stats() {
               role="group"
               aria-label={`${day.label}：新增 ${day.created} 条，使用 ${day.used} 次`}
               title={`${day.label}：新增 ${day.created} 条，使用 ${day.used} 次`}
-              className="flex min-w-0 flex-1 flex-col items-center gap-1"
+              className="flex min-w-0 flex-1 flex-col items-center gap-1.5"
             >
-              <div className="flex h-24 w-full items-end justify-center gap-1 rounded-sketch-sm bg-paper-deep px-1 max-[480px]:h-20">
+              <div className="flex h-24 w-full items-end justify-center gap-1 rounded-sketch-sm border border-line-soft bg-paper-deep px-1 pb-1 max-[480px]:h-20">
                 <span
                   aria-hidden="true"
                   className={
-                    "w-1.5 rounded-t-sm transition-[height] duration-500 ease-spring " +
+                    "w-2 rounded-t-full transition-[height] duration-500 ease-spring " +
                     (day.created > 0 ? "bg-primary" : "bg-line-soft")
                   }
                   style={{ height: barHeight(day.created) }}
@@ -193,7 +217,7 @@ export default function Stats() {
                 <span
                   aria-hidden="true"
                   className={
-                    "w-1.5 rounded-t-sm transition-[height] duration-500 ease-spring " +
+                    "w-2 rounded-t-full transition-[height] duration-500 ease-spring " +
                     (day.used > 0 ? "bg-accent" : "bg-line-soft")
                   }
                   style={{ height: barHeight(day.used) }}
@@ -203,97 +227,122 @@ export default function Stats() {
             </div>
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-faint">
+        <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-faint">
           <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[2px] bg-primary" />
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-primary" />
             新增
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[2px] bg-accent" />
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-accent" />
             使用
           </span>
         </div>
       </div>
 
-      <h2 className="mb-4 font-display text-lg text-ink">近 12 周活跃</h2>
-      <div className="mb-8 rounded-sketch-lg border-2 border-line bg-card p-4 shadow-ink max-[480px]:p-3">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <h2 className="mb-3.5 font-display text-lg text-ink">近 12 周活跃</h2>
+      <div className="mb-8 rounded-sketch-lg border-[1.5px] border-line bg-card p-5 shadow-ink max-[480px]:p-3.5">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="text-sm text-ink-soft">
             活跃 {stats.heatmap.activeDays} 天 · 累计 {stats.heatmap.total} 次
           </p>
-          <p className="text-xs tabular-nums text-ink-faint">近 12 周</p>
+          <p className="rounded-full bg-paper-deep px-2.5 py-0.5 text-xs tabular-nums text-ink-faint">近 12 周</p>
         </div>
         {stats.heatmap.total === 0 && (
           <p className="mb-3 text-xs text-ink-faint">近 12 周还没有活动记录，新增或用一次技巧就会点亮一格。</p>
         )}
-        <div
-          role="img"
-          aria-label={`近 12 周活跃热力图：${stats.heatmap.activeDays} 天有记录，共 ${stats.heatmap.total} 次`}
-          className="flex gap-1"
-        >
-          <div aria-hidden="true" className="flex w-4 shrink-0 flex-col gap-1">
-            <span className="h-4" />
-            {weekdayLabels.map((label, index) => (
-              <span key={label} className="h-3 text-[10px] leading-3 text-ink-faint">
-                {index % 2 === 1 && index < 6 ? label : ""}
-              </span>
-            ))}
-          </div>
-          <div className="flex flex-col gap-1">
-            <div aria-hidden="true" className="flex h-4 gap-1">
-              {stats.heatmap.columns.map((column) => (
-                <div key={column.ts} className="relative w-3">
-                  {column.monthLabel && (
-                    <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] leading-4 text-ink-faint">
-                      {column.monthLabel}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-            <div className="flex gap-1">
-              {stats.heatmap.columns.map((column) => (
-                <div key={column.ts} className="flex flex-col gap-1">
-                  {column.days.map((day) => (
-                    <span
-                      key={day.ts}
-                      title={
-                        day.future
-                          ? undefined
-                          : `${day.label}：新增 ${day.created} 条，使用 ${day.used} 次`
-                      }
-                      className={
-                        "h-3 w-3 rounded-[3px] " +
-                        (day.future ? "bg-transparent" : HEAT_LEVELS[day.level])
-                      }
-                    />
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-7">
+          <div className="min-w-0">
+            <div
+              role="img"
+              aria-label={`近 12 周活跃热力图：${stats.heatmap.activeDays} 天有记录，共 ${stats.heatmap.total} 次`}
+              className="flex gap-1"
+            >
+              <div aria-hidden="true" className="flex w-4 shrink-0 flex-col gap-1">
+                <span className="h-4" />
+                {weekdayLabels.map((label, index) => (
+                  <span key={label} className="h-3 text-[10px] leading-3 text-ink-faint">
+                    {index % 2 === 1 && index < 6 ? label : ""}
+                  </span>
+                ))}
+              </div>
+              <div className="flex flex-col gap-1">
+                <div aria-hidden="true" className="flex h-4 gap-1">
+                  {stats.heatmap.columns.map((column) => (
+                    <div key={column.ts} className="relative w-3">
+                      {column.monthLabel && (
+                        <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] leading-4 text-ink-faint">
+                          {column.monthLabel}
+                        </span>
+                      )}
+                    </div>
                   ))}
                 </div>
+                <div className="flex gap-1">
+                  {stats.heatmap.columns.map((column) => (
+                    <div key={column.ts} className="flex flex-col gap-1">
+                      {column.days.map((day) => (
+                        <span
+                          key={day.ts}
+                          title={
+                            day.future
+                              ? undefined
+                              : `${day.label}：新增 ${day.created} 条，使用 ${day.used} 次`
+                          }
+                          className={
+                            "h-3 w-3 rounded-[3px] transition-transform duration-150 hover:scale-125 " +
+                            (day.future ? "bg-transparent" : HEAT_LEVELS[day.level])
+                          }
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div aria-hidden="true" className="mt-3.5 flex items-center gap-1.5 text-[11px] text-ink-faint">
+              <span>少</span>
+              {HEAT_LEVELS.map((level, index) => (
+                <span key={index} className={"h-2.5 w-2.5 rounded-[2px] " + level} />
               ))}
+              <span>多</span>
             </div>
           </div>
-        </div>
-        <div aria-hidden="true" className="mt-3 flex items-center justify-end gap-1.5 text-[11px] text-ink-faint">
-          <span>少</span>
-          {HEAT_LEVELS.map((level, index) => (
-            <span key={index} className={"h-2.5 w-2.5 rounded-[2px] " + level} />
-          ))}
-          <span>多</span>
+          <div className="flex shrink-0 items-center gap-8 border-t border-dashed border-line-soft pt-4 lg:flex-col lg:items-start lg:gap-3.5 lg:border-l lg:border-t-0 lg:pl-7 lg:pt-0">
+            <div>
+              <div className="font-display text-xl leading-none tabular-nums text-primary">
+                {stats.heatmap.activeDays}
+                <span className="ml-1 text-xs font-normal text-ink-faint">天</span>
+              </div>
+              <div className="mt-1.5 text-[11px] tracking-wider text-ink-faint">活跃天数</div>
+            </div>
+            <div>
+              <div className="font-display text-xl leading-none tabular-nums text-accent-hover">
+                {stats.heatmap.total}
+                <span className="ml-1 text-xs font-normal text-ink-faint">次</span>
+              </div>
+              <div className="mt-1.5 text-[11px] tracking-wider text-ink-faint">累计次数</div>
+            </div>
+            <div>
+              <div className="font-display text-xl leading-none tabular-nums text-primary">
+                {stats.streak.current}
+                <span className="ml-1 text-xs font-normal text-ink-faint">天</span>
+              </div>
+              <div className="mt-1.5 text-[11px] tracking-wider text-ink-faint">当前连续</div>
+            </div>
+          </div>
         </div>
       </div>
 
       {stats.topUsed.length > 0 ? (
         <>
-          <h3 className="mb-2 text-sm text-ink-soft">最常使用</h3>
+          <h3 className="mb-2.5 font-display text-base text-ink">最常使用</h3>
           <div className="mb-8 flex flex-col gap-2">
             {stats.topUsed.map((tip, index) => (
-              <Link
-                key={tip.id}
-                to={"/tips/" + tip.id}
-                className="flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-2.5 text-sm shadow-ink transition-colors duration-200 hover:border-primary"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="w-4 shrink-0 text-center font-hand text-ink-faint">{index + 1}</span>
+              <Link key={tip.id} to={"/tips/" + tip.id} className={rankCard}>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-light font-hand text-[15px] font-semibold leading-none text-accent-hover">
+                    {index + 1}
+                  </span>
                   <span className="truncate text-ink">{tip.title}</span>
                 </span>
                 <span className="shrink-0 text-xs tabular-nums text-ink-faint">
@@ -309,14 +358,10 @@ export default function Stats() {
         </p>
       )}
 
-      <h3 className="mb-2 text-sm text-ink-soft">最久没用</h3>
+      <h3 className="mb-2.5 font-display text-base text-ink">最久没用</h3>
       <div className="mb-3 flex flex-col gap-2">
         {stats.staleTips.map((tip) => (
-          <Link
-            key={tip.id}
-            to={"/tips/" + tip.id}
-            className="flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-2.5 text-sm shadow-ink transition-colors duration-200 hover:border-primary"
-          >
+          <Link key={tip.id} to={"/tips/" + tip.id} className={rankCard}>
             <span className="truncate text-ink">{tip.title}</span>
             <span className="shrink-0 text-xs tabular-nums text-ink-faint">
               {tip.lastUsedAt ? "上次 " + formatDate(tip.lastUsedAt) : "从未用过"}
@@ -324,37 +369,37 @@ export default function Stats() {
           </Link>
         ))}
       </div>
-      <div className="mb-8">
-        <Link to="/?sort=least" className="text-sm text-primary hover:underline">
+      <div className="mb-9">
+        <Link to="/?sort=least" className="text-sm font-medium text-primary hover:underline">
           按最少使用查看全部 →
         </Link>
       </div>
 
-      <h2 className="mb-4 font-display text-lg text-ink">分类分布</h2>
-      <div className="mb-8 flex flex-col gap-3">
+      <h2 className="mb-3.5 font-display text-lg text-ink">分类分布</h2>
+      <div className="mb-8 flex flex-col gap-3.5 rounded-sketch-lg border-[1.5px] border-line bg-card p-5 shadow-ink max-[480px]:p-4">
         {stats.usedCats.map((cat) => (
-          <div key={cat.id} className="py-1">
-            <div className="mb-1.5 flex justify-between text-sm">
+          <div key={cat.id}>
+            <div className="mb-1.5 flex justify-between gap-3 text-sm">
               <span className="font-display">{cat.emoji} {cat.name}</span>
               <span className="text-[13px] tabular-nums text-ink-soft">{cat.count} / {stats.total}</span>
             </div>
-            <div className="h-2 overflow-hidden rounded border border-line-soft bg-paper-deep">
+            <div className="h-2.5 overflow-hidden rounded-full border border-line-soft bg-paper-deep">
               <div
-                className="h-full min-w-1 rounded transition-[width] duration-[600ms] ease-spring"
+                className="h-full min-w-1 rounded-full transition-[width] duration-[600ms] ease-spring"
                 style={{ width: cat.percentage + "%", background: cat.color }}
               />
             </div>
           </div>
         ))}
         {stats.uncategorizedStat.count > 0 && (
-          <div className="py-1">
-            <div className="mb-1.5 flex justify-between text-sm">
+          <div>
+            <div className="mb-1.5 flex justify-between gap-3 text-sm">
               <span className="font-display">📥 未分类</span>
               <span className="text-[13px] tabular-nums text-ink-soft">{stats.uncategorizedStat.count} / {stats.total}</span>
             </div>
-            <div className="h-2 overflow-hidden rounded border border-line-soft bg-paper-deep">
+            <div className="h-2.5 overflow-hidden rounded-full border border-line-soft bg-paper-deep">
               <div
-                className="h-full min-w-1 rounded bg-ink-faint transition-[width] duration-[600ms] ease-spring"
+                className="h-full min-w-1 rounded-full bg-ink-faint transition-[width] duration-[600ms] ease-spring"
                 style={{ width: stats.uncategorizedStat.percentage + "%" }}
               />
             </div>
@@ -364,56 +409,42 @@ export default function Stats() {
 
       {stats.tagCounts.length > 0 && (
         <>
-          <h2 className="mb-4 font-display text-lg text-ink">常用标签</h2>
+          <h2 className="mb-3.5 font-display text-lg text-ink">常用标签</h2>
           <div className="mb-8 flex flex-wrap gap-2.5">
             {stats.tagCounts.map((tag) => (
               <span
                 key={tag.id}
-                className="flex items-center gap-2 rounded-sketch border border-line-soft bg-paper-deep px-3.5 py-1.5 text-[15px]"
+                className="flex items-center gap-2 rounded-full border-[1.5px] border-line bg-card px-3.5 py-1.5 text-[14px] shadow-[1px_2px_0_var(--line-soft)]"
               >
+                <span className="text-primary">#</span>
                 {tag.name}
-                <span className="rounded-sketch-sm bg-card px-2 text-xs tabular-nums text-ink-faint">{tag.count}</span>
+                <span className="rounded-full bg-paper-deep px-2 py-0.5 text-xs tabular-nums text-ink-faint">{tag.count}</span>
               </span>
             ))}
           </div>
         </>
       )}
 
-      <div className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
-        <Link
-          to="/?cat=__none__"
-          className="flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-ink transition-colors duration-200 hover:border-primary"
-        >
+      <div className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
+        <Link to="/?cat=__none__" className={quickLink}>
           <span className="text-[13px] text-ink-soft">📥 未分类技巧</span>
-          <span className="font-display text-lg tabular-nums text-primary">{stats.uncategorizedStat.count}</span>
+          <span className="font-display text-xl tabular-nums text-primary">{stats.uncategorizedStat.count}</span>
         </Link>
-        <Link
-          to="/?untagged=1"
-          className="flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-ink transition-colors duration-200 hover:border-primary"
-        >
+        <Link to="/?untagged=1" className={quickLink}>
           <span className="text-[13px] text-ink-soft">🏷️ 无标签技巧</span>
-          <span className="font-display text-lg tabular-nums text-primary">{stats.untagged}</span>
+          <span className="font-display text-xl tabular-nums text-primary">{stats.untagged}</span>
         </Link>
-        <Link
-          to="/?usage=never"
-          className="flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-ink transition-colors duration-200 hover:border-primary"
-        >
+        <Link to="/?usage=never" className={quickLink}>
           <span className="text-[13px] text-ink-soft">🌱 从未使用技巧</span>
-          <span className="font-display text-lg tabular-nums text-primary">{stats.neverUsed}</span>
+          <span className="font-display text-xl tabular-nums text-primary">{stats.neverUsed}</span>
         </Link>
-        <Link
-          to="/categories"
-          className="flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-ink transition-colors duration-200 hover:border-primary"
-        >
+        <Link to="/categories" className={quickLink}>
           <span className="text-[13px] text-ink-soft">📋 空分类</span>
-          <span className="font-display text-lg tabular-nums text-primary">{stats.unusedCats.length}</span>
+          <span className="font-display text-xl tabular-nums text-primary">{stats.unusedCats.length}</span>
         </Link>
-        <Link
-          to="/trash"
-          className="flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-ink transition-colors duration-200 hover:border-primary"
-        >
+        <Link to="/trash" className={quickLink}>
           <span className="text-[13px] text-ink-soft">🗑️ 回收站</span>
-          <span className="font-display text-lg tabular-nums text-primary">{stats.trashedCount}</span>
+          <span className="font-display text-xl tabular-nums text-primary">{stats.trashedCount}</span>
         </Link>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { useParams, useNavigate, Link } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import TipForm from "../components/TipForm"
-import { btnPrimary, pageTitle } from "../components/ui"
+import { btnPrimary, pageTitle, pageEyebrow, pageSubtitle } from "../components/ui"
 
 function goBack(navigate, fallback) {
   if (window.history.length > 1) {
@@ -19,8 +19,8 @@ export default function EditTip() {
 
   if (!tip) {
     return (
-      <div className="px-5 py-16 text-center">
-        <div className="mb-3 text-5xl">😅</div>
+      <div className="page-enter rounded-sketch-lg border-2 border-dashed border-line bg-card/60 px-5 py-16 text-center">
+        <div className="mx-auto mb-4 flex h-16 w-16 -rotate-3 items-center justify-center rounded-full border-2 border-dashed border-line bg-paper-deep text-4xl shadow-[2px_3px_0_var(--line-soft)]">😅</div>
         <h3 className="mb-5 font-display text-xl text-ink">技巧不存在</h3>
         <Link to="/" className={`${btnPrimary} mt-4`}>
           返回首页
@@ -30,10 +30,14 @@ export default function EditTip() {
   }
 
   return (
-    <div>
-      <h1 className={`${pageTitle} mb-6`}>
-        <span className="hand-underline">编辑技巧</span>
-      </h1>
+    <div className="page-enter">
+      <div className="mb-6">
+        <p className={pageEyebrow}>Edit Entry</p>
+        <h1 className={pageTitle}>
+          <span className="hand-underline">编辑技巧</span>
+        </h1>
+        <p className={pageSubtitle}>给这条小技巧润润色，让它更好用。</p>
+      </div>
       <div className="mx-auto max-w-[720px]">
         <TipForm
           key={tip.id}

@@ -111,7 +111,7 @@ export default function Select({
         <ul
           role="listbox"
           aria-label={ariaLabel}
-          className="select-menu absolute left-0 top-[calc(100%+6px)] z-50 max-h-64 w-full overflow-y-auto rounded-sketch border-2 border-line bg-card p-1 shadow-ink"
+          className="select-menu absolute left-0 top-[calc(100%+8px)] z-50 max-h-64 w-full overflow-y-auto rounded-sketch border-[1.5px] border-line bg-card p-1.5 shadow-ink-hover"
         >
           {options.map((option, index) => {
             const isSelected = option.value === value
@@ -122,7 +122,7 @@ export default function Select({
                 aria-selected={isSelected}
                 onClick={() => choose(index)}
                 onMouseEnter={() => setActiveIndex(index)}
-                className={`flex cursor-pointer items-center gap-2 rounded-sketch-sm px-3 py-1.5 text-left text-[13px] transition-colors duration-150 ${
+                className={`flex cursor-pointer items-center gap-2 rounded-sketch-sm px-3 py-2 text-left text-[13px] transition-colors duration-150 ${
                   isSelected ? "font-medium text-primary" : "text-ink-soft"
                 } ${index === activeIndex ? "bg-primary-light" : ""}`}
               >

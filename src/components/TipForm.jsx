@@ -3,7 +3,8 @@ import { useApp } from "../context/useApp"
 import { btnPrimary, btnOutline, btnSm, field, label } from "./ui"
 import Select from "./Select"
 
-const quickAction = "mb-2 shrink-0 text-[13px] text-primary hover:underline"
+const quickAction =
+  "mb-1.5 shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-medium text-primary transition-colors duration-200 hover:bg-primary-light"
 
 const DRAFT_PREFIX = "ls_draft:"
 const emptyDraft = {
@@ -17,6 +18,17 @@ const emptyDraft = {
   categoryId: "",
   tagIds: [],
   steps: [],
+}
+
+function SectionRule({ children }) {
+  return (
+    <div className="mb-4 mt-1 flex items-center gap-3">
+      <span className="font-hand text-[17px] font-semibold uppercase leading-none tracking-[0.14em] text-primary">
+        {children}
+      </span>
+      <span aria-hidden="true" className="h-px flex-1 border-t border-dashed border-line" />
+    </div>
+  )
 }
 
 function readDraft(key) {
@@ -218,11 +230,14 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
   }
 
   return (
-    <form className="mx-auto max-w-[600px]" onSubmit={handleSubmit}>
+    <form
+      className="mx-auto max-w-[620px] rounded-sketch-lg border-[1.5px] border-line bg-card/80 p-6 shadow-ink max-md:p-4 max-[480px]:p-4"
+      onSubmit={handleSubmit}
+    >
       {error && (
         <div
           role="alert"
-          className="mb-4 rounded-sketch border-2 border-accent bg-accent-light px-4 py-2.5 text-sm"
+          className="mb-4 rounded-sketch border-[1.5px] border-accent bg-accent-light px-4 py-2.5 text-sm text-ink"
         >
           {error}
         </div>
@@ -231,7 +246,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
       {showDraftNotice && (
         <div
           role="status"
-          className="mb-4 flex flex-wrap items-center gap-3 rounded-sketch border-2 border-line-soft bg-paper-deep px-4 py-2.5 text-sm text-ink-soft"
+          className="mb-4 flex flex-wrap items-center gap-3 rounded-sketch border border-dashed border-line bg-paper-deep px-4 py-2.5 text-sm text-ink-soft"
         >
           <span>已恢复上次未保存的草稿。</span>
           <button type="button" className="font-display text-primary hover:underline" onClick={discardDraft}>
@@ -239,6 +254,8 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
           </button>
         </div>
       )}
+
+      <SectionRule>Entry</SectionRule>
 
       <div className="mb-5">
         <div className="flex items-center justify-between gap-3">
@@ -255,7 +272,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
         />
       </div>
 
-      <div className="mb-5">
+      <div className="mb-6">
         <div className="flex items-center justify-between gap-3">
           <label className={label} htmlFor="tip-content">内容</label>
           <span className="mb-2 text-xs tabular-nums text-ink-faint">{content.length}/2000</span>
@@ -268,6 +285,8 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
           onChange={(e) => setContent(e.target.value)}
         />
       </div>
+
+      <SectionRule>Details</SectionRule>
 
       <div className="mb-5 grid gap-4 md:grid-cols-3">
         <div>
@@ -327,7 +346,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
           <div className="flex flex-col gap-2">
             {materials.map((item, index) => (
               <div key={index} className="flex items-center gap-2">
-                <span className="w-6 shrink-0 text-center font-hand text-sm text-ink-faint">·</span>
+                <span className="w-6 shrink-0 text-center font-hand text-base text-ink-faint">·</span>
                 <input
                   className={`${field} py-1.5 text-sm`}
                   aria-label={`材料 ${index + 1}`}
@@ -337,7 +356,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
                 />
                 <button
                   type="button"
-                  className="shrink-0 px-1 text-ink-faint transition-colors hover:text-danger"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-accent-light hover:text-danger"
                   aria-label={`删除材料 ${index + 1}`}
                   onClick={() => removeMaterial(index)}
                 >
@@ -364,7 +383,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
           <div className="flex flex-col gap-2">
             {steps.map((step, index) => (
               <div key={index} className="flex items-start gap-2">
-                <span className="w-6 shrink-0 pt-2 text-center font-hand text-sm text-ink-faint">
+                <span className="flex h-8 w-6 shrink-0 items-center justify-center font-hand text-base font-semibold text-primary">
                   {index + 1}.
                 </span>
                 <div className="min-w-0 flex-1">
@@ -383,7 +402,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
                 </div>
                 <button
                   type="button"
-                  className="shrink-0 px-1 pt-1.5 text-ink-faint transition-colors hover:text-danger"
+                  className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-accent-light hover:text-danger"
                   aria-label={`删除步骤 ${index + 1}`}
                   onClick={() => removeStep(index)}
                 >
@@ -395,7 +414,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
         )}
       </div>
 
-      <div className="mb-5">
+      <div className="mb-6">
         <div className="flex items-center justify-between gap-3">
           <label className={label} htmlFor="tip-notes">注意事项</label>
           <span className="mb-2 text-xs tabular-nums text-ink-faint">{notes.length}/300</span>
@@ -409,6 +428,8 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
           onChange={(e) => setNotes(e.target.value)}
         />
       </div>
+
+      <SectionRule>Index</SectionRule>
 
       <div className="mb-5">
         <div className="flex items-center justify-between gap-3">
@@ -433,7 +454,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
           ]}
         />
         {showNewCat && (
-          <div className="mt-2">
+          <div className="mt-2.5">
             <div className="flex gap-2">
               <input
                 className={`${field} py-1.5 text-sm`}
@@ -453,7 +474,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
         )}
       </div>
 
-      <div className="mb-5">
+      <div className="mb-6">
         <div className="flex items-center justify-between gap-3">
           <span className={label}>标签</span>
           <button
@@ -465,7 +486,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
           </button>
         </div>
         {showNewTag && (
-          <div className="mb-2">
+          <div className="mb-2.5">
             <div className="flex gap-2">
               <input
                 className={`${field} py-1.5 text-sm`}
@@ -491,10 +512,10 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
                 key={tag.id}
                 type="button"
                 className={
-                  "rounded-sketch border-2 px-3.5 py-1.5 text-[13px] transition-all duration-200 " +
+                  "rounded-pill border-[1.5px] px-3.5 py-1.5 text-[13px] leading-none transition-all duration-200 " +
                   (selected
                     ? "border-primary-hover bg-primary text-on-primary shadow-[1px_2px_0_var(--line)]"
-                    : "border-line-soft bg-card text-ink-soft hover:border-primary hover:text-primary")
+                    : "border-line-soft bg-card text-ink-soft shadow-[1px_2px_0_var(--line-soft)] hover:-translate-y-px hover:border-primary hover:text-primary")
                 }
                 onClick={() => toggleTag(tag.id)}
                 aria-pressed={selected}
@@ -506,7 +527,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
         </div>
       </div>
 
-      <div className="mt-7 flex justify-end gap-3 border-t-2 border-dashed border-line-soft pt-5 max-md:flex-col-reverse">
+      <div className="mt-4 flex justify-end gap-3 border-t border-dashed border-line-soft pt-5 max-md:flex-col-reverse">
         <button type="button" className={`${btnOutline} max-md:w-full`} onClick={handleCancel}>
           取消
         </button>

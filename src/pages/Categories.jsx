@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import { useApp } from "../context/useApp"
 import ConfirmDialog from "../components/ConfirmDialog"
 import Select from "../components/Select"
-import { btnPrimary, btnOutline, btnDanger, btnSm, field, label, pageTitle } from "../components/ui"
+import { btnPrimary, btnOutline, btnDanger, btnSm, field, label, pageTitle, pageEyebrow, pageSubtitle } from "../components/ui"
 
 const colorOptions = ["#7EB8A0","#F4A261","#E8A87C","#A8D5BA","#C9B8E0","#F7C6C6","#B8D4E3","#D4C9B8"]
 
@@ -11,7 +11,7 @@ const emojiOptions = ["📌","🧹","📦","🍳","💡","🌿","🧺","🎨","�
 const hexPattern = /^#[0-9a-f]{6}$/i
 
 const miniInput =
-  "rounded-sketch border-2 border-line bg-card text-center focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-light)] focus:outline-none"
+  "rounded-sketch border-[1.5px] border-line bg-card text-center shadow-[inset_0_1px_2px_rgba(58,47,30,0.05)] focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-light)] focus:outline-none"
 
 function EmojiControl({ value, onChange }) {
   return (
@@ -23,10 +23,10 @@ function EmojiControl({ value, onChange }) {
           aria-label={"选择图标 " + e}
           aria-pressed={value === e}
           className={
-            "flex h-8 w-8 cursor-pointer items-center justify-center rounded-sketch-sm border-2 text-lg leading-none transition-all duration-200 " +
+            "flex h-9 w-9 cursor-pointer items-center justify-center rounded-sketch-sm border-[1.5px] text-lg leading-none transition-all duration-200 " +
             (value === e
-              ? "border-ink bg-primary-light"
-              : "border-transparent hover:border-line hover:bg-paper-deep")
+              ? "border-primary bg-primary-light shadow-[1px_2px_0_var(--line-soft)]"
+              : "border-transparent hover:-translate-y-px hover:border-line hover:bg-card")
           }
           onClick={() => onChange(e)}
         >
@@ -61,13 +61,14 @@ function ColorControl({ value, onPick }) {
           style={{
             background: c,
             borderColor: value === c ? "var(--ink)" : "transparent",
+            boxShadow: value === c ? "0 0 0 2px var(--card) inset" : undefined,
           }}
           onClick={() => onPick(c)}
         />
       ))}
       <span className="mx-0.5 h-5 w-px bg-line" aria-hidden="true" />
       <label
-        className="relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-sketch-sm border-2 border-line bg-card text-sm transition-colors duration-200 hover:border-primary"
+        className="relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-sketch-sm border-[1.5px] border-line bg-card text-sm transition-colors duration-200 hover:border-primary"
         title="调色盘"
       >
         <span aria-hidden="true">🎨</span>
@@ -82,7 +83,7 @@ function ColorControl({ value, onPick }) {
       <input
         className={`${miniInput} w-20 px-2 py-1.5 text-left text-sm uppercase`}
         aria-label="输入颜色色值"
-        title="输入十六进制色值，如 #7EB8A0"
+        title="输入十六进制颜色值，如 #7EB8A0"
         value={value}
         spellCheck={false}
         placeholder="#7EB8A0"
@@ -182,15 +183,23 @@ export default function Categories() {
   }
 
   return (
-    <div>
-      <h1 className={`${pageTitle} mb-6`}><span className="hand-underline">分类管理</span></h1>
+    <div className="page-enter">
+      <div className="mb-6">
+        <p className={pageEyebrow}>Category Index</p>
+        <h1 className={pageTitle}><span className="hand-underline">分类管理</span></h1>
+        <p className={pageSubtitle}>给手账分几个抽屉，找起来更顺手。</p>
+      </div>
 
-      <div className="mx-auto max-w-[640px]">
+      <div className="mx-auto max-w-[660px]">
         <form
-          className="mb-5 flex flex-col gap-3 rounded-sketch border-2 border-line bg-card p-4"
+          className="mb-5 rounded-sketch-lg border-[1.5px] border-line bg-card p-5 shadow-ink max-[480px]:p-4"
           onSubmit={(e) => { e.preventDefault(); handleAdd() }}
         >
-          <div>
+          <div className="mb-4 flex items-center gap-2.5">
+            <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary">+</span>
+            <h2 className="font-display text-base text-ink">新增分类</h2>
+          </div>
+          <div className="mb-4">
             <label htmlFor="cat-name" className={label}>分类名称</label>
             <input
               id="cat-name"
@@ -201,9 +210,9 @@ export default function Categories() {
               onChange={(e) => setName(e.target.value)}
             />
           </div>
-          <div className="flex flex-col gap-3 rounded-sketch border border-line-soft bg-paper-deep p-3">
+          <div className="mb-4 flex flex-col gap-3 rounded-sketch border border-dashed border-line bg-paper-deep/60 p-3.5">
             <div className="flex items-start gap-3">
-              <span className="w-9 shrink-0 pt-1.5 text-[13px] text-ink-soft">图标</span>
+              <span className="w-9 shrink-0 pt-2 text-[13px] text-ink-soft">图标</span>
               <div className="min-w-0 flex-1">
                 <EmojiControl value={emoji} onChange={setEmoji} />
               </div>
@@ -227,18 +236,19 @@ export default function Categories() {
         {notice && (
           <div
             role="status"
-            className="mb-3 rounded-sketch border-2 border-primary bg-primary-light px-4 py-2.5 text-sm text-ink"
+            className="mb-4 flex items-center gap-2.5 rounded-sketch border-[1.5px] border-primary bg-primary-light px-4 py-2.5 text-sm text-ink"
           >
+            <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] text-on-primary">✓</span>
             {notice}
           </div>
         )}
 
         {mergeSource && (
-          <div className="mb-4 rounded-sketch border-2 border-primary bg-card p-4">
-            <div className="mb-1 font-display text-[15px] text-ink">
+          <div className="mb-4 rounded-sketch-lg border-[1.5px] border-primary bg-card p-5 shadow-ink">
+            <div className="mb-1 font-display text-[16px] text-ink">
               合并分类「{mergeSource.name}」
             </div>
-            <p className="mb-3 text-[13px] leading-relaxed text-ink-soft">
+            <p className="mb-3.5 text-[13px] leading-relaxed text-ink-soft">
               该分类下 {mergeCount} 条技巧（含回收站），合并后会改归目标分类，原分类将被删除，此操作不可撤销。
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -272,8 +282,13 @@ export default function Categories() {
           {categories.map((cat) => (
             <div
               key={cat.id}
-              className="mgmt-item group flex items-center gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-ink transition-all duration-200 hover:border-primary hover:shadow-ink-hover max-[480px]:p-2.5"
+              className="mgmt-item group relative flex items-center gap-3 overflow-hidden rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 pl-5 shadow-ink transition-all duration-200 hover:-translate-y-px hover:border-primary hover:shadow-ink-hover max-[480px]:p-3 max-[480px]:pl-4"
             >
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 left-0 w-1.5"
+                style={{ background: cat.color }}
+              />
               {editingId === cat.id ? (
                 <div className="flex w-full flex-col gap-3">
                   <input
@@ -300,15 +315,16 @@ export default function Categories() {
               ) : (
                 <>
                   <div
-                    className="h-8 w-8 shrink-0 rounded-sketch-sm border-2 border-line"
-                    style={{ background: cat.color }}
-                  />
-                  <span className="shrink-0 text-2xl">{cat.emoji}</span>
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sketch-sm border-[1.5px] border-line text-xl shadow-[1px_2px_0_var(--line-soft)]"
+                    style={{ background: cat.color + "33" }}
+                  >
+                    <span aria-hidden="true">{cat.emoji}</span>
+                  </div>
                   <div className="flex-1">
-                    <div className="font-display text-[15px]">{cat.name}</div>
+                    <div className="font-display text-[15.5px] text-ink">{cat.name}</div>
                     <div className="text-[13px] tabular-nums text-ink-faint">{countByCat.get(cat.id) || 0} 个技巧</div>
                   </div>
-                  <div className="flex gap-1.5 opacity-40 transition-opacity duration-200 group-hover:opacity-100 max-md:opacity-100">
+                  <div className="flex gap-1.5 opacity-50 transition-opacity duration-200 group-hover:opacity-100 max-md:opacity-100">
                     <button className={`${btnOutline} ${btnSm}`} onClick={() => startEdit(cat)}>编辑</button>
                     <button
                       className={`${btnOutline} ${btnSm} disabled:cursor-not-allowed disabled:opacity-40`}

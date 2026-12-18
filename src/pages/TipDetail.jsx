@@ -58,15 +58,15 @@ function StepChecklist({ tipId, steps, onFinish }) {
   }
 
   return (
-    <section className="mt-5" aria-labelledby="tip-steps-heading">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="tip-steps-heading" className="font-display text-base text-ink">步骤</h2>
+    <section className="mt-6" aria-labelledby="tip-steps-heading">
+      <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="tip-steps-heading" className="font-display text-lg text-ink">步骤</h2>
         <div className="flex items-center gap-3 text-xs tabular-nums text-ink-faint">
           <span>已完成 {doneStepCount}/{stepCount}</span>
           {doneStepCount > 0 && (
             <button
               type="button"
-              className="rounded-sketch-sm transition-colors duration-200 hover:text-primary"
+              className="rounded-md px-1.5 py-0.5 transition-colors duration-200 hover:bg-paper-deep hover:text-primary"
               onClick={handleReset}
             >
               重置
@@ -76,10 +76,10 @@ function StepChecklist({ tipId, steps, onFinish }) {
       </div>
       <div
         aria-hidden="true"
-        className="mb-3 h-1 overflow-hidden rounded border border-line-soft bg-paper-deep"
+        className="mb-3.5 h-1.5 overflow-hidden rounded-full border border-line-soft bg-paper-deep"
       >
         <div
-          className="h-full bg-primary transition-[width] duration-300 ease-spring"
+          className="h-full rounded-full bg-primary transition-[width] duration-300 ease-spring"
           style={{ width: (doneStepCount / stepCount) * 100 + "%" }}
         />
       </div>
@@ -91,17 +91,22 @@ function StepChecklist({ tipId, steps, onFinish }) {
               <button
                 type="button"
                 className={
-                  "flex w-full items-start gap-3 rounded-sketch border-[1.5px] p-4 text-left shadow-ink transition-colors duration-200 max-[480px]:p-2.5 " +
+                  "group/step flex w-full items-start gap-3.5 rounded-sketch border-[1.5px] p-4 text-left transition-all duration-200 max-[480px]:p-3 " +
                   (done
-                    ? "border-line-soft bg-paper-deep"
-                    : "border-line bg-card hover:border-primary")
+                    ? "border-line-soft bg-paper-deep shadow-none"
+                    : "border-line bg-card shadow-[2px_3px_0_var(--line-soft)] hover:-translate-y-px hover:border-primary hover:shadow-ink")
                 }
                 aria-pressed={done}
                 onClick={() => handleToggle(index)}
               >
                 <span
                   aria-hidden="true"
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs text-on-primary"
+                  className={
+                    "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] text-xs font-medium leading-none transition-all duration-200 " +
+                    (done
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-line bg-card text-ink-soft group-hover/step:border-primary group-hover/step:text-primary")
+                  }
                 >
                   {done ? "✓" : index + 1}
                 </span>
@@ -121,12 +126,12 @@ function StepChecklist({ tipId, steps, onFinish }) {
       {doneStepCount === stepCount && (
         <div
           role="status"
-          className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sketch border-2 border-primary bg-primary-light px-4 py-2.5 text-sm text-ink"
+          className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-sketch border-[1.5px] border-primary bg-primary-light px-4 py-3 text-sm text-ink"
         >
           <span>全部步骤已完成，记录一次使用吧。</span>
           <button
             type="button"
-            className="font-display text-primary hover:underline"
+            className="font-display text-primary underline decoration-dashed underline-offset-4 hover:text-primary-hover"
             onClick={handleFinish}
           >
             ✅ 记录这次使用
@@ -152,8 +157,8 @@ export default function TipDetail() {
 
   if (!tip) {
     return (
-      <div className="px-5 py-16 text-center">
-        <div className="mb-3 text-5xl">😅</div>
+      <div className="page-enter rounded-sketch-lg border-2 border-dashed border-line bg-card/60 px-5 py-16 text-center">
+        <div className="mx-auto mb-4 flex h-16 w-16 -rotate-3 items-center justify-center rounded-full border-2 border-dashed border-line bg-paper-deep text-4xl shadow-[2px_3px_0_var(--line-soft)]">😅</div>
         <h3 className="mb-5 font-display text-xl text-ink">技巧不存在</h3>
         <Link to="/" className={`${btnPrimary} mt-4`}>
           返回首页
@@ -232,32 +237,34 @@ export default function TipDetail() {
   }
 
   return (
-    <div>
+    <div className="page-enter">
       <button
         type="button"
         onClick={handleBack}
-        className="mb-3 inline-flex items-center gap-1.5 rounded-sketch-sm text-sm text-ink-soft transition-colors duration-200 hover:text-primary"
+        className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-1 text-sm text-ink-soft transition-all duration-200 hover:border-line hover:bg-card hover:text-primary"
       >
         <Icon name="back" className="h-4 w-4" />
         返回
       </button>
 
-      <h1 className="mb-6 font-display text-[30px] leading-tight tracking-[0.5px] text-ink max-md:text-2xl max-[480px]:text-[22px]">
-        {tip.title}
-      </h1>
+      <div className="mb-6">
+        <h1 className="font-display text-[32px] leading-tight tracking-[0.02em] text-ink max-md:text-[26px] max-[480px]:text-[23px]">
+          {tip.title}
+        </h1>
+      </div>
 
       <div className="mx-auto max-w-[720px]">
-        <div className="mb-3 flex flex-wrap items-center gap-3">
+        <div className="mb-4 flex flex-wrap items-center gap-2.5">
           {cat && (
             <span
-              className="flex items-center gap-1 whitespace-nowrap rounded-sketch-sm border border-line-soft border-l-2 bg-paper-deep px-2.5 py-0.5 text-[13px] text-ink-soft"
+              className="flex items-center gap-1 whitespace-nowrap rounded-full border border-line-soft border-l-[3px] bg-paper-deep px-2.5 py-1 text-[13px] text-ink-soft"
               style={{ borderLeftColor: cat.color }}
             >
-              {cat.emoji} {cat.name}
+              <span aria-hidden="true">{cat.emoji}</span> {cat.name}
             </span>
           )}
           <button
-            className="text-xl leading-none transition-transform duration-200 hover:scale-125"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-transparent text-xl leading-none text-ink-faint transition-all duration-200 hover:scale-110 hover:border-line hover:bg-card"
             onClick={() => toggleStar(id)}
             aria-label={tip.starred ? "取消收藏" : "收藏"}
             aria-pressed={!!tip.starred}
@@ -267,28 +274,33 @@ export default function TipDetail() {
           <span className="text-sm tabular-nums text-ink-faint">
             {formatDate(tip.createdAt)}
           </span>
-          {tip.duration && <span className="text-sm text-ink-faint">耗时 {tip.duration}</span>}
-          {tip.difficulty && <span className="text-sm text-ink-faint">难度 {tip.difficulty}</span>}
+          {tip.duration && (
+            <span className="rounded-full bg-paper-deep px-2.5 py-0.5 text-xs text-ink-soft">耗时 {tip.duration}</span>
+          )}
+          {tip.difficulty && (
+            <span className="rounded-full bg-paper-deep px-2.5 py-0.5 text-xs text-ink-soft">难度 {tip.difficulty}</span>
+          )}
         </div>
 
-        <div className="whitespace-pre-wrap rounded-sketch-lg border-[1.5px] border-line bg-card p-6 text-base leading-loose text-ink shadow-ink max-md:p-[18px] max-[480px]:p-3.5">
+        <div className="relative whitespace-pre-wrap rounded-sketch-lg border-[1.5px] border-line bg-card p-6 pb-7 text-base leading-loose text-ink shadow-ink max-md:p-[18px] max-[480px]:p-4">
+          <span aria-hidden="true" className="paper-tape -top-3 left-1/2 w-20 -translate-x-1/2 -rotate-2" />
           {tip.content}
         </div>
 
         {tip.scenario && (
-          <div className="mt-4 rounded-sketch border-2 border-dashed border-line-soft bg-paper-deep px-4 py-2.5 text-sm leading-relaxed text-ink-soft">
+          <div className="mt-4 rounded-sketch border-l-[3px] border-l-accent border-y border-y-line-soft border-r border-r-line-soft bg-paper-deep/80 px-4 py-3 text-sm leading-relaxed text-ink-soft">
             <span className="font-display text-ink">适用场景：</span>
             {tip.scenario}
           </div>
         )}
 
         {tip.materials?.length > 0 && (
-          <section className="mt-5">
-            <h2 className="mb-2 font-display text-base text-ink">材料清单</h2>
-            <ul className="flex flex-col gap-1.5 rounded-sketch border-[1.5px] border-line bg-card p-4 shadow-ink">
+          <section className="mt-6">
+            <h2 className="mb-2.5 font-display text-lg text-ink">材料清单</h2>
+            <ul className="flex flex-col gap-2 rounded-sketch border-[1.5px] border-line bg-card p-4 shadow-ink">
               {tip.materials.map((item, index) => (
-                <li key={index} className="flex gap-2 text-[15px] leading-relaxed text-ink">
-                  <span className="text-primary">·</span>
+                <li key={index} className="flex items-start gap-2.5 text-[15px] leading-relaxed text-ink">
+                  <span aria-hidden="true" className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                   {item}
                 </li>
               ))}
@@ -306,13 +318,14 @@ export default function TipDetail() {
         )}
 
         {tip.notes && (
-          <div className="mt-5 rounded-sketch border-2 border-accent bg-card px-4 py-3 text-sm leading-relaxed text-ink shadow-ink">
+          <div className="note-slip mt-6 rounded-sketch px-4 py-3.5 text-sm leading-relaxed text-ink">
+            <span aria-hidden="true" className="paper-tape -top-2.5 left-5 w-16 -rotate-3" />
             <span className="font-display text-accent-hover">注意：</span>
             {tip.notes}
           </div>
         )}
 
-        <div className="mt-5 flex flex-wrap items-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-2.5 rounded-sketch border-[1.5px] border-line-soft bg-paper-deep/60 px-4 py-3">
           <button
             className={`${btnOutline} ${btnSm}`}
             onClick={() => togglePin(id)}
@@ -320,11 +333,11 @@ export default function TipDetail() {
           >
             {tip.pinned ? "📌 已置顶" : "📌 置顶"}
           </button>
-          <button className={`${btnOutline} ${btnSm}`} onClick={() => markUsed(id)}>
+          <button className={`${btnPrimary} ${btnSm}`} onClick={() => markUsed(id)}>
             ✅ 今天用到了
           </button>
           {tip.usageCount > 0 && (
-            <span className="text-sm tabular-nums text-ink-soft">
+            <span className="ml-auto text-sm tabular-nums text-ink-soft">
               已使用 {tip.usageCount} 次
               {tip.lastUsedAt ? " · 最近 " + formatDate(tip.lastUsedAt) : ""}
             </span>
@@ -334,13 +347,13 @@ export default function TipDetail() {
         {usageHistory.length > 0 && (
           <section
             aria-labelledby="usage-history-heading"
-            className="mt-3 rounded-sketch border-2 border-dashed border-line-soft bg-paper-deep px-4 py-3"
+            className="mt-3 rounded-sketch border border-dashed border-line bg-paper-deep/50 px-4 py-3"
           >
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <h2 id="usage-history-heading" className="font-display text-sm text-ink">使用记录</h2>
               <button
                 type="button"
-                className="rounded-sketch-sm text-xs text-ink-faint transition-colors duration-200 hover:text-primary"
+                className="rounded-md px-1.5 text-xs text-ink-faint transition-colors duration-200 hover:bg-card hover:text-primary"
                 onClick={() => undoLastUse(id)}
               >
                 撤销上次使用
@@ -350,7 +363,7 @@ export default function TipDetail() {
               {usageHistory.map((record) => (
                 <li
                   key={record.key}
-                  className="rounded-sketch-sm border border-line-soft bg-card px-2.5 py-1 text-xs tabular-nums text-ink-soft"
+                  className="rounded-full border border-line-soft bg-card px-2.5 py-1 text-xs tabular-nums text-ink-soft"
                 >
                   {record.label}
                   {record.count > 1 && <span className="ml-1 text-ink-faint">× {record.count}</span>}
@@ -361,12 +374,12 @@ export default function TipDetail() {
         )}
 
         {tipTags.length > 0 && (
-          <div className="mt-5 flex flex-wrap gap-x-3 gap-y-1">
+          <div className="mt-5 flex flex-wrap gap-2">
             {tipTags.map((t) => (
               <Link
                 key={t.id}
                 to={"/?tag=" + encodeURIComponent(t.id)}
-                className="text-[13px] text-ink-faint transition-colors duration-200 hover:text-primary"
+                className="rounded-full bg-paper-deep px-2.5 py-0.5 text-[13px] text-ink-soft transition-colors duration-200 hover:bg-primary-light hover:text-primary"
               >
                 #{t.name}
               </Link>
@@ -374,33 +387,33 @@ export default function TipDetail() {
           </div>
         )}
 
-        <div className="mt-6 flex gap-3 border-t-2 border-line-soft pt-5 max-md:flex-col">
+        <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-dashed border-line-soft pt-5 max-md:flex-col max-md:items-stretch">
           <Link to={"/tips/" + id + "/edit"} className={`${btnPrimary} max-md:w-full`}>
             编辑
           </Link>
-          <div className="flex flex-wrap gap-3 max-md:w-full">
+          <div className="flex flex-wrap gap-2.5 max-md:w-full">
             <button
-              className={`${btnOutline} max-md:flex-1`}
+              className={`${btnOutline} ${btnSm} max-md:flex-1`}
               onClick={handleDuplicate}
             >
               创建副本
             </button>
             <button
-              className={`${btnOutline} max-md:flex-1`}
+              className={`${btnOutline} ${btnSm} max-md:flex-1`}
               onClick={() => setShowShare(true)}
             >
               🖼️ 分享图
             </button>
             <button
-              className={`${btnOutline} max-md:flex-1`}
+              className={`${btnOutline} ${btnSm} max-md:flex-1`}
               onClick={() => downloadTipMarkdown(tip, cat, tipTags)}
             >
               📄 导出 MD
             </button>
-            <button className={`${btnOutline} max-md:flex-1`} onClick={handleCopy}>
+            <button className={`${btnOutline} ${btnSm} max-md:flex-1`} onClick={handleCopy}>
               {copyState === "success" ? "✅ 已复制" : copyState === "error" ? "复制失败" : "📋 复制"}
             </button>
-            <button className={`${btnDanger} max-md:flex-1`} onClick={() => setShowDelete(true)}>
+            <button className={`${btnDanger} ${btnSm} max-md:flex-1`} onClick={() => setShowDelete(true)}>
               删除
             </button>
           </div>
@@ -413,16 +426,17 @@ export default function TipDetail() {
         )}
 
         {related.length > 0 && (
-          <div className="mt-8">
+          <div className="mt-9">
             <h2 className="mb-3 font-display text-lg text-ink">相关技巧</h2>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
               {related.map((item) => (
                 <Link
                   key={item.id}
                   to={"/tips/" + item.id}
-                  className="rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 text-sm text-ink-soft shadow-ink transition-colors duration-200 hover:border-primary hover:text-primary"
+                  className="group flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 text-sm text-ink-soft shadow-[2px_3px_0_var(--line-soft)] transition-all duration-200 hover:-translate-y-px hover:border-primary hover:text-primary hover:shadow-ink"
                 >
-                  {item.title}
+                  <span className="min-w-0 truncate">{item.title}</span>
+                  <span aria-hidden="true" className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary">→</span>
                 </Link>
               ))}
             </div>

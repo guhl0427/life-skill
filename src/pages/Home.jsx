@@ -11,9 +11,12 @@ import { readRecentTipIds, clearRecentTips } from "../utils/recentTips"
 import { listPendingStepProgress, buildStepProgress } from "../utils/stepProgress"
 import { downloadTipsMarkdown } from "../utils/exportTip"
 import Icon from "../components/Icon"
-import { btnOutline, btnDanger, btnSm, btnPrimary, pageTitle } from "../components/ui"
+import { btnOutline, btnDanger, btnSm, btnPrimary, pageTitle, pageEyebrow, pageSubtitle } from "../components/ui"
 
 const SORT_VALUES = ["relevance", "newest", "oldest", "title", "updated", "most", "least"]
+
+const batchSelectTrigger =
+  "cursor-pointer rounded-pill border-[1.5px] border-line bg-card py-1.5 pl-3.5 pr-3 text-[13px] text-ink-soft transition-colors duration-200 hover:border-primary hover:text-ink"
 
 // 有关键词时默认按相关度排序；没有关键词时相关度没有意义，回退为最新
 function resolveSort(sortParam, query) {
@@ -320,23 +323,27 @@ export default function Home() {
   const hasFilters = Boolean(search || activeCat || activeStarred || pinnedOnly || neverUsedOnly || inProgressOnly || activeTags.length || untaggedOnly)
 
   return (
-    <div>
-      <h1 className={`${pageTitle} mb-6`}>
-        <span className="hand-underline">生活小技巧</span>
-      </h1>
+    <div className="page-enter">
+      <div className="mb-6">
+        <p className={pageEyebrow}>My Life Handbook</p>
+        <h1 className={pageTitle}>
+          <span className="hand-underline">生活小技巧</span>
+        </h1>
+        <p className={pageSubtitle}>把日子里的小聪明一条条攒进手账，随手翻翻，总有一条用得上。</p>
+      </div>
 
       {!hasFilters && !selectMode && <DailyTip onUse={handleQuickUse} />}
 
       {!hasFilters && !selectMode && pendingSteps.length > 0 && (
         <section
           aria-labelledby="pending-steps-heading"
-          className="mb-6 rounded-sketch-lg border-2 border-line bg-card px-4 py-3 shadow-ink max-[480px]:px-3"
+          className="mb-5 rounded-sketch-lg border-[1.5px] border-line bg-card px-4 py-3.5 shadow-ink max-[480px]:px-3.5"
         >
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 id="pending-steps-heading" className="font-display text-sm text-ink-soft">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <h2 id="pending-steps-heading" className="font-display text-[15px] text-ink">
               继续未完成的步骤
             </h2>
-            <span className="text-xs tabular-nums text-ink-faint">
+            <span className="rounded-full bg-primary-light px-2 py-0.5 text-[11px] tabular-nums leading-relaxed text-primary">
               {pendingSteps.length} 条进行中
             </span>
           </div>
@@ -348,7 +355,7 @@ export default function Home() {
                 <Link
                   key={item.id}
                   to={"/tips/" + item.id}
-                  className="flex items-center gap-3 rounded-sketch border-[1.5px] border-line bg-paper-deep px-3 py-2 text-sm shadow-[1px_2px_0_var(--line-soft)] transition-colors duration-200 hover:border-primary"
+                  className="flex items-center gap-3 rounded-sketch border-[1.5px] border-line-soft bg-paper-deep px-3.5 py-2 text-sm transition-all duration-200 hover:-translate-y-px hover:border-primary hover:shadow-[2px_3px_0_var(--line-soft)]"
                 >
                   <span className="min-w-0 flex-1 truncate text-ink">{pendingTip.title}</span>
                   <span className="shrink-0 text-xs tabular-nums text-ink-faint">
@@ -356,10 +363,10 @@ export default function Home() {
                   </span>
                   <span
                     aria-hidden="true"
-                    className="relative h-1.5 w-14 shrink-0 overflow-hidden rounded border border-line-soft bg-card"
+                    className="relative h-1.5 w-16 shrink-0 overflow-hidden rounded-full border border-line-soft bg-card"
                   >
                     <span
-                      className="absolute inset-y-0 left-0 rounded-sm bg-primary"
+                      className="absolute inset-y-0 left-0 rounded-full bg-primary"
                       style={{ width: item.ratio * 100 + "%" }}
                     />
                   </span>
@@ -368,9 +375,9 @@ export default function Home() {
             })}
           </div>
           {pendingSteps.length > visiblePendingSteps.length && (
-            <p className="mt-2 text-xs text-ink-faint">
+            <p className="mt-2.5 text-xs text-ink-faint">
               还有 {pendingSteps.length - visiblePendingSteps.length} 条未完成，
-              <Link to="/?steps=active" className="text-primary hover:underline">
+              <Link to="/?steps=active" className="font-medium text-primary hover:underline">
                 查看全部进行中 →
               </Link>
             </p>
@@ -381,15 +388,15 @@ export default function Home() {
       {!hasFilters && !selectMode && recentTips.length > 0 && (
         <section
           aria-labelledby="recent-tips-heading"
-          className="mb-6 rounded-sketch-lg border-2 border-dashed border-line-soft bg-paper-deep px-4 py-3 max-[480px]:px-3"
+          className="mb-5 rounded-sketch-lg border border-dashed border-line bg-paper-deep/70 px-4 py-3.5 max-[480px]:px-3.5"
         >
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h2 id="recent-tips-heading" className="font-display text-sm text-ink-soft">
+          <div className="mb-2.5 flex items-center justify-between gap-3">
+            <h2 id="recent-tips-heading" className="font-display text-[15px] text-ink-soft">
               最近浏览
             </h2>
             <button
               type="button"
-              className="rounded-sketch-sm text-xs text-ink-faint transition-colors duration-200 hover:text-primary"
+              className="rounded-md px-1.5 text-xs text-ink-faint transition-colors duration-200 hover:bg-card hover:text-primary"
               onClick={handleClearRecent}
             >
               清空
@@ -402,7 +409,7 @@ export default function Home() {
                 <Link
                   key={tip.id}
                   to={"/tips/" + tip.id}
-                  className="flex max-w-full items-center gap-1 rounded-sketch border-2 border-line bg-card px-3 py-1 text-[13px] text-ink-soft shadow-[1px_2px_0_var(--line-soft)] transition-colors duration-200 hover:border-primary hover:text-primary"
+                  className="flex max-w-full items-center gap-1.5 rounded-full border-[1.5px] border-line bg-card px-3 py-1 text-[13px] text-ink-soft shadow-[1px_2px_0_var(--line-soft)] transition-all duration-200 hover:-translate-y-px hover:border-primary hover:text-primary"
                 >
                   {cat && <span aria-hidden="true">{cat.emoji}</span>}
                   <span className="max-w-[180px] truncate">{tip.title}</span>
@@ -442,7 +449,10 @@ export default function Home() {
       />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm tabular-nums text-ink-faint">共 {filtered.length} 条</span>
+        <span className="inline-flex items-center gap-2 text-sm tabular-nums text-ink-soft">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
+          共 {filtered.length} 条
+        </span>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -471,11 +481,12 @@ export default function Home() {
       {notice && (
         <div
           role="status"
-          className="mb-4 flex flex-wrap items-center gap-3 rounded-sketch border-2 border-primary bg-primary-light px-4 py-2.5 text-sm text-ink"
+          className="mb-4 flex flex-wrap items-center gap-3 rounded-sketch border-[1.5px] border-primary bg-primary-light px-4 py-2.5 text-sm text-ink shadow-[2px_2px_0_var(--line-soft)]"
         >
+          <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] text-on-primary">✓</span>
           <span>{notice}</span>
           {undoAction && (
-            <button type="button" className="font-display text-primary hover:underline" onClick={handleUndo}>
+            <button type="button" className="font-display text-primary underline decoration-dashed underline-offset-4 hover:text-primary-hover" onClick={handleUndo}>
               撤销
             </button>
           )}
@@ -483,14 +494,14 @@ export default function Home() {
       )}
 
       {selectMode && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-sketch border-2 border-primary bg-card p-3">
-          <span className="text-sm text-ink-soft">已选 {selectedIds.length} 条</span>
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-sketch-lg border-[1.5px] border-primary bg-card p-3.5 shadow-ink">
+          <span className="mr-1 rounded-full bg-primary-light px-2.5 py-1 text-sm font-medium tabular-nums text-primary">已选 {selectedIds.length} 条</span>
           <button type="button" className={`${btnOutline} ${btnSm}`} onClick={handleSelectAll}>
             全选 / 取消全选
           </button>
           <Select
             ariaLabel="批量设置分类"
-            triggerClassName="cursor-pointer rounded-sketch border-2 border-line bg-card py-1 pl-3 pr-3 text-[13px] text-ink-soft transition-colors duration-200 hover:border-primary hover:text-ink"
+            triggerClassName={batchSelectTrigger}
             value={batchCat}
             onChange={setBatchCat}
             options={[
@@ -509,7 +520,7 @@ export default function Home() {
           </button>
           <Select
             ariaLabel="批量添加标签"
-            triggerClassName="cursor-pointer rounded-sketch border-2 border-line bg-card py-1 pl-3 pr-3 text-[13px] text-ink-soft transition-colors duration-200 hover:border-primary hover:text-ink"
+            triggerClassName={batchSelectTrigger}
             value={batchTag}
             onChange={setBatchTag}
             options={[
@@ -553,11 +564,16 @@ export default function Home() {
       )}
 
       {filtered.length === 0 ? (
-        <div className="px-5 py-16 text-center">
-          <div className="mb-3 text-3xl">🔍</div>
-          <h3 className="mb-4 font-display text-xl text-ink">
+        <div className="rounded-sketch-lg border-2 border-dashed border-line bg-card/60 px-5 py-16 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 -rotate-3 items-center justify-center rounded-full border-2 border-dashed border-line bg-paper-deep text-3xl shadow-[2px_3px_0_var(--line-soft)]">
+            {hasFilters ? "🔍" : "📖"}
+          </div>
+          <h3 className="mb-2 font-display text-xl text-ink">
             {hasFilters ? "没有匹配的技巧" : "还没有技巧"}
           </h3>
+          <p className="mx-auto mb-5 max-w-[36ch] text-sm leading-relaxed text-ink-soft">
+            {hasFilters ? "换个关键词或放宽筛选条件，再找找看。" : "把第一条生活小聪明记下来吧。"}
+          </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             {hasFilters && (
               <button type="button" className={btnOutline} onClick={handleResetAll}>

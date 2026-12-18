@@ -9,9 +9,55 @@ import {
 import Icon from "./Icon"
 import { btnPrimary, btnSm } from "./ui"
 
-const navClass = ({ isActive }) =>
-  "flex items-center gap-2.5 rounded-sketch px-3.5 py-2.5 text-[15px] transition-colors duration-200 " +
-  (isActive ? "bg-primary text-on-primary" : "text-ink-soft hover:bg-primary-light hover:text-ink")
+const navClass = () => "nav-item"
+
+const THEME_OPTIONS = [
+  { value: "light", icon: "sun", label: "浅色模式" },
+  { value: "dark", icon: "moon", label: "深色模式" },
+  { value: "system", icon: "auto", label: "跟随系统" },
+]
+
+function readThemeMode() {
+  const stored = localStorage.getItem("ls_theme")
+  if (THEME_OPTIONS.some((option) => option.value === stored)) return stored
+  // 兼容旧版布尔值 ls_dark
+  const legacy = localStorage.getItem("ls_dark")
+  if (legacy === "true") return "dark"
+  if (legacy === "false") return "light"
+  return "system"
+}
+
+function ThemeSwitch({ mode, onChange }) {
+  return (
+    <div
+      role="group"
+      aria-label="主题模式"
+      className="mx-auto flex items-center gap-1 rounded-full border-[1.5px] border-line-soft bg-card p-1 shadow-[1px_2px_0_var(--line-soft)]"
+    >
+      {THEME_OPTIONS.map((option) => {
+        const active = mode === option.value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-label={option.label}
+            aria-pressed={active}
+            title={option.label}
+            className={
+              "flex h-7 w-7 items-center justify-center rounded-full transition-colors duration-200 " +
+              (active
+                ? "bg-primary text-on-primary shadow-[0_1px_2px_rgba(0,0,0,0.25)]"
+                : "text-ink-faint hover:bg-primary-light hover:text-ink")
+            }
+            onClick={() => onChange(option.value)}
+          >
+            <Icon name={option.icon} className="h-4 w-4" />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 function SearchBox({ initialQuery, onSubmit, onClear, inputRef }) {
   const [value, setValue] = useState(initialQuery)
@@ -59,11 +105,11 @@ function SearchBox({ initialQuery, onSubmit, onClear, inputRef }) {
   return (
     <div
       ref={boxRef}
-      className="relative flex max-w-[360px] flex-1 max-md:min-w-0 max-md:max-w-full"
+      className="relative flex max-w-[380px] flex-1 max-md:min-w-0 max-md:max-w-full"
     >
       <form
         role="search"
-        className="flex w-full items-center gap-2 rounded-pill border-2 border-line bg-card px-4 py-2 transition-all duration-200 focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-light)]"
+        className="flex w-full items-center gap-2.5 rounded-pill border-[1.5px] border-line bg-card px-4 py-2 shadow-[inset_0_1px_2px_rgba(58,47,30,0.05)] transition-all duration-200 focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-light)]"
         onSubmit={(e) => {
           e.preventDefault()
           handleSubmit(value)
@@ -85,7 +131,7 @@ function SearchBox({ initialQuery, onSubmit, onClear, inputRef }) {
           <button
             type="button"
             aria-label="清除搜索"
-            className="shrink-0 rounded-full px-1 text-base leading-none text-ink-faint transition-colors duration-200 hover:text-ink"
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-paper-deep text-[11px] leading-none text-ink-soft transition-colors duration-200 hover:bg-accent-light hover:text-ink"
             onClick={() => {
               setValue("")
               setHistoryOpen(false)
@@ -95,31 +141,31 @@ function SearchBox({ initialQuery, onSubmit, onClear, inputRef }) {
             ✕
           </button>
         ) : (
-          <kbd className="hidden shrink-0 rounded border border-line-soft px-1.5 text-[11px] leading-5 text-ink-faint md:inline">
+          <kbd className="hidden shrink-0 items-center rounded-md border border-line-soft bg-paper-deep px-1.5 font-hand text-[13px] font-semibold leading-5 text-ink-faint md:inline-flex">
             /
           </kbd>
         )}
       </form>
 
       {showHistory && (
-        <div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-sketch border-2 border-line bg-card p-2 shadow-ink-hover">
-          <div className="mb-1 flex items-center justify-between gap-2 px-1.5">
-            <span className="text-xs tracking-wider text-ink-faint">最近搜索</span>
+        <div className="absolute left-0 right-0 top-full z-30 mt-2 animate-[slideUp_0.18s_ease-out] rounded-sketch border-[1.5px] border-line bg-card p-2 shadow-ink-hover">
+          <div className="mb-1.5 flex items-center justify-between gap-2 px-2 pt-0.5">
+            <span className="text-[11px] tracking-[0.18em] text-ink-faint">最近搜索</span>
             <button
               type="button"
               aria-label="清除搜索历史"
-              className="rounded-sketch-sm text-xs text-ink-faint transition-colors duration-200 hover:text-primary"
+              className="rounded-md px-1.5 text-xs text-ink-faint transition-colors duration-200 hover:bg-accent-light hover:text-accent-hover"
               onClick={handleClearHistory}
             >
               清除
             </button>
           </div>
-          <div role="group" aria-label="最近搜索" className="flex flex-col">
+          <div role="group" aria-label="最近搜索" className="flex flex-col gap-0.5">
             {history.map((query) => (
               <button
                 key={query}
                 type="button"
-                className="flex items-center gap-2 rounded-sketch-sm px-2 py-1.5 text-left text-sm text-ink-soft transition-colors duration-200 hover:bg-primary-light hover:text-ink"
+                className="flex items-center gap-2.5 rounded-sketch-sm px-2 py-1.5 text-left text-sm text-ink-soft transition-colors duration-200 hover:bg-primary-light hover:text-ink"
                 onClick={() => handlePick(query)}
               >
                 <Icon name="search" className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
@@ -133,6 +179,15 @@ function SearchBox({ initialQuery, onSubmit, onClear, inputRef }) {
   )
 }
 
+function LedgerStat({ value, label }) {
+  return (
+    <div className="flex flex-col items-center px-1 py-1">
+      <span className="font-display text-[20px] leading-none text-ink">{value}</span>
+      <span className="mt-1.5 text-[11px] tracking-wider text-ink-faint">{label}</span>
+    </div>
+  )
+}
+
 export default function Layout({ children }) {
   const { tips, categories, tags } = useApp()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -142,7 +197,7 @@ export default function Layout({ children }) {
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const urlQuery = searchParams.get("q") || ""
-  const [dark, setDark] = useState(() => localStorage.getItem("ls_dark") === "true")
+  const [themeMode, setThemeMode] = useState(readThemeMode)
   const navigate = useNavigate()
   const headerRef = useRef(null)
   const searchInputRef = useRef(null)
@@ -151,9 +206,19 @@ export default function Layout({ children }) {
   const trashedCount = useMemo(() => tips.filter((t) => t.deletedAt).length, [tips])
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", dark ? "dark" : "")
-    localStorage.setItem("ls_dark", dark)
-  }, [dark])
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)")
+    const apply = () => {
+      const isDark =
+        themeMode === "dark" || (themeMode === "system" && Boolean(media?.matches))
+      document.documentElement.setAttribute("data-theme", isDark ? "dark" : "")
+      localStorage.setItem("ls_theme", themeMode)
+      localStorage.setItem("ls_dark", isDark)
+    }
+    apply()
+    if (themeMode !== "system" || !media?.addEventListener) return
+    media.addEventListener("change", apply)
+    return () => media.removeEventListener("change", apply)
+  }, [themeMode])
 
   // 把顶部栏实际高度同步给 CSS 变量，供吸顶筛选栏定位
   useLayoutEffect(() => {
@@ -256,12 +321,18 @@ export default function Layout({ children }) {
   }, [menuOpen, closeMenu])
 
   return (
-    <div className="grid min-h-screen md:grid-cols-[200px_1fr]">
+    <div className="grid min-h-screen md:grid-cols-[var(--side-width)_1fr]">
       {storageError && (
         <div
           role="alert"
-          className="fixed left-1/2 top-4 z-[110] flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-sketch border-2 border-danger bg-card px-4 py-2 text-sm text-ink shadow-ink"
+          className="fixed left-1/2 top-4 z-[110] flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-sketch border-[1.5px] border-danger bg-card px-4 py-2.5 text-sm text-ink shadow-ink"
         >
+          <span
+            aria-hidden="true"
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-danger text-[11px] font-bold text-on-danger"
+          >
+            !
+          </span>
           本地存储空间不足，最近的修改可能未保存。
           <button
             onClick={() => setStorageError(false)}
@@ -276,15 +347,16 @@ export default function Layout({ children }) {
       {syncNotice && (
         <div
           role="status"
-          className="fixed left-1/2 top-16 z-[105] -translate-x-1/2 rounded-sketch border-2 border-primary bg-card px-4 py-2 text-sm text-ink shadow-ink"
+          className="fixed bottom-6 left-1/2 z-[105] flex -translate-x-1/2 items-center gap-2 rounded-pill border-[1.5px] border-primary bg-card px-4 py-2 text-sm text-ink shadow-ink"
         >
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-primary" />
           已同步其他标签页的修改
         </div>
       )}
 
       <aside
         className={
-          "app-sidebar flex-col gap-2 overflow-y-auto border-r-2 border-dashed border-line-soft bg-paper-deep px-4 py-7 md:sticky md:top-0 md:h-screen" +
+          "app-sidebar flex-col gap-1 overflow-y-auto border-r border-dashed border-line-soft bg-paper-deep px-4 py-6 md:sticky md:top-0 md:h-screen" +
           (menuOpen ? " open" : "") +
           (closing ? " closing" : "")
         }
@@ -292,14 +364,25 @@ export default function Layout({ children }) {
       >
         <Link
           to="/"
-          className="hand-underline mb-4 px-2 py-1 text-center font-display text-[22px] text-ink"
+          className="group mb-5 flex items-center gap-3 rounded-sketch px-1.5 py-2"
           onClick={closeMenu}
         >
-          Life<span className="text-primary">Skill</span>
+          <span className="flex h-10 w-10 shrink-0 -rotate-3 items-center justify-center rounded-sketch border-[1.5px] border-ink/70 bg-card font-display text-[19px] text-primary shadow-[2px_2px_0_var(--line)] transition-transform duration-300 group-hover:rotate-0">
+            技
+          </span>
+          <span className="flex flex-col leading-none">
+            <span className="font-display text-[22px] tracking-wide text-ink">
+              Life<span className="text-primary">Skill</span>
+            </span>
+            <span className="mt-1.5 font-hand text-[14px] font-semibold tracking-[0.1em] text-ink-faint">
+              生活技巧手账
+            </span>
+          </span>
         </Link>
 
-        <div className="px-3.5 pb-1 pt-1 text-xs tracking-wider text-ink-faint">
-          浏览
+        <div className="mb-1 mt-1 flex items-center gap-2.5 px-2">
+          <span className="text-[11px] font-medium tracking-[0.22em] text-ink-faint">浏览</span>
+          <span className="h-px flex-1 bg-line-soft" />
         </div>
 
         <NavLink to="/" end className={navClass} onClick={closeMenu}>
@@ -310,57 +393,43 @@ export default function Layout({ children }) {
           <Icon name="chart" className="h-[18px] w-[18px]" /> 统计看板
         </NavLink>
 
-        <div className="mt-3 border-t-2 border-line-soft pt-3">
-          <div className="px-3.5 pb-1 pt-1 text-xs tracking-wider text-ink-faint">
-            管理
-          </div>
-
-          <NavLink to="/categories" className={navClass} onClick={closeMenu}>
-            <Icon name="grid" className="h-[18px] w-[18px]" /> 分类管理
-          </NavLink>
-
-          <NavLink to="/tags" className={navClass} onClick={closeMenu}>
-            <Icon name="tag" className="h-[18px] w-[18px]" /> 标签管理
-          </NavLink>
-
-          <NavLink to="/trash" className={navClass} onClick={closeMenu}>
-            <Icon name="trash" className="h-[18px] w-[18px]" /> 回收站
-            {trashedCount > 0 && (
-              <span className="ml-auto text-xs tabular-nums opacity-60">{trashedCount}</span>
-            )}
-          </NavLink>
-
-          <NavLink to="/settings" className={navClass} onClick={closeMenu}>
-            <Icon name="settings" className="h-[18px] w-[18px]" /> 设置
-          </NavLink>
+        <div className="mb-1 mt-4 flex items-center gap-2.5 border-t border-dashed border-line-soft px-2 pt-4">
+          <span className="text-[11px] font-medium tracking-[0.22em] text-ink-faint">管理</span>
+          <span className="h-px flex-1 bg-line-soft" />
         </div>
 
-        <div className="mt-auto flex flex-col gap-3 pt-4">
-          <div className="rounded-sketch border-2 border-dashed border-line-soft bg-card px-3 py-3">
-            <div className="mb-2 px-0.5 text-xs tracking-wider text-ink-faint">数据概览</div>
-            <div className="flex items-start gap-2 text-center">
-              <div className="flex-1">
-                <div className="font-display text-lg leading-tight text-ink">{activeTipsCount}</div>
-                <div className="mt-0.5 text-[11px] text-ink-faint">技巧</div>
-              </div>
-              <div className="flex-1">
-                <div className="font-display text-lg leading-tight text-ink">{categories.length}</div>
-                <div className="mt-0.5 text-[11px] text-ink-faint">分类</div>
-              </div>
-              <div className="flex-1">
-                <div className="font-display text-lg leading-tight text-ink">{tags.length}</div>
-                <div className="mt-0.5 text-[11px] text-ink-faint">标签</div>
-              </div>
+        <NavLink to="/categories" className={navClass} onClick={closeMenu}>
+          <Icon name="grid" className="h-[18px] w-[18px]" /> 分类管理
+        </NavLink>
+
+        <NavLink to="/tags" className={navClass} onClick={closeMenu}>
+          <Icon name="tag" className="h-[18px] w-[18px]" /> 标签管理
+        </NavLink>
+
+        <NavLink to="/trash" className={navClass} onClick={closeMenu}>
+          <Icon name="trash" className="h-[18px] w-[18px]" /> 回收站
+          {trashedCount > 0 && (
+            <span className="ml-auto rounded-full bg-accent-light px-1.5 py-0.5 text-[11px] leading-none tabular-nums text-accent-hover">
+              {trashedCount}
+            </span>
+          )}
+        </NavLink>
+
+        <NavLink to="/settings" className={navClass} onClick={closeMenu}>
+          <Icon name="settings" className="h-[18px] w-[18px]" /> 设置
+        </NavLink>
+
+        <div className="mt-auto flex flex-col gap-3 pt-6">
+          <div className="rounded-sketch border border-dashed border-line bg-card/75 px-2.5 py-3">
+            <div className="mb-1.5 px-1 text-[11px] tracking-[0.18em] text-ink-faint">数据概览</div>
+            <div className="grid grid-cols-3 divide-x divide-dashed divide-line-soft">
+              <LedgerStat value={activeTipsCount} label="技巧" />
+              <LedgerStat value={categories.length} label="分类" />
+              <LedgerStat value={tags.length} label="标签" />
             </div>
           </div>
 
-          <button
-            className="flex items-center gap-2.5 rounded-sketch px-3.5 py-2.5 text-sm text-ink-soft transition-colors duration-200 hover:bg-primary-light hover:text-ink"
-            onClick={() => setDark((d) => !d)}
-          >
-            <Icon name={dark ? "sun" : "moon"} className="h-[18px] w-[18px]" />
-            {dark ? "浅色模式" : "深色模式"}
-          </button>
+          <ThemeSwitch mode={themeMode} onChange={setThemeMode} />
         </div>
       </aside>
       {(menuOpen || closing) && (
@@ -371,9 +440,12 @@ export default function Layout({ children }) {
       )}
 
       <div className="flex min-h-screen min-w-0 flex-col">
-        <header ref={headerRef} className="sticky top-0 z-10 flex items-center gap-4 border-b-2 border-line-soft bg-paper px-8 py-4 backdrop-blur-sm max-md:gap-2 max-md:px-4 max-md:py-3 max-[480px]:px-3 max-[480px]:py-2.5">
+        <header
+          ref={headerRef}
+          className="sticky top-0 z-10 flex items-center gap-4 border-b border-dashed border-line-soft bg-paper/85 px-8 py-4 backdrop-blur-md max-md:gap-2 max-md:px-4 max-md:py-3 max-[480px]:px-3 max-[480px]:py-2.5"
+        >
           <button
-            className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-sketch-sm border-2 border-line bg-card text-xl max-md:flex max-[480px]:h-9 max-[480px]:w-9"
+            className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-sketch-sm border-[1.5px] border-line bg-card text-xl shadow-[1px_2px_0_var(--line-soft)] transition-colors hover:border-primary max-md:flex max-[480px]:h-9 max-[480px]:w-9"
             onClick={toggleMenu}
             aria-label={menuOpen ? "关闭菜单" : "打开菜单"}
             aria-expanded={menuOpen}
@@ -397,7 +469,7 @@ export default function Layout({ children }) {
             + 新技巧
           </Link>
         </header>
-        <main className="min-w-0 flex-1 overflow-x-clip px-8 py-7 max-md:px-4 max-md:py-5 max-[480px]:px-3 max-[480px]:py-4">
+        <main className="min-w-0 flex-1 overflow-x-clip px-8 py-8 max-md:px-4 max-md:py-5 max-[480px]:px-3.5 max-[480px]:py-4">
           {children}
         </main>
       </div>

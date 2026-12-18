@@ -12,7 +12,7 @@ import {
 import { parseTipsMarkdown, splitImportedTips } from "../utils/markdownImport"
 import { applyStepProgress, readStepProgressMap } from "../utils/stepProgress"
 import { formatDate } from "../utils/format"
-import { btnOutline, field, pageTitle } from "../components/ui"
+import { btnOutline, field, pageTitle, pageEyebrow, pageSubtitle } from "../components/ui"
 
 export default function Settings() {
   const { tips, categories, tags, importData, addTip, addCategory, addTag } = useApp()
@@ -202,24 +202,33 @@ export default function Settings() {
     importProgressCount > 0 ? `备份中的 ${importProgressCount} 条步骤进度会一并恢复。` : ""
 
   return (
-    <div>
-      <h1 className={`${pageTitle} mb-6`}>
-        <span className="hand-underline">设置</span>
-      </h1>
+    <div className="page-enter">
+      <div className="mb-6">
+        <p className={pageEyebrow}>Settings &amp; Archive</p>
+        <h1 className={pageTitle}><span className="hand-underline">设置</span></h1>
+        <p className={pageSubtitle}>备份、导入与数据管理都在这里。</p>
+      </div>
 
       <div className="mx-auto max-w-[720px]">
         {notice && (
           <div
             role="status"
-            className="mb-4 rounded-sketch border-2 border-primary bg-primary-light px-4 py-2.5 text-sm text-ink"
+            className="mb-5 flex items-center gap-2.5 rounded-sketch border-[1.5px] border-primary bg-primary-light px-4 py-2.5 text-sm text-ink"
           >
+            <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] text-on-primary">✓</span>
             {notice}
           </div>
         )}
 
-        <section className="rounded-sketch border-2 border-line bg-card p-5 shadow-ink">
-          <h2 className="mb-1 font-display text-lg text-ink">数据备份</h2>
-          <p className="mb-4 text-sm leading-relaxed text-ink-soft">
+        <section className="rounded-sketch-lg border-[1.5px] border-line bg-card p-6 shadow-ink max-[480px]:p-4">
+          <div className="mb-2 flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 -rotate-2 items-center justify-center rounded-sketch border-[1.5px] border-line bg-paper-deep text-lg shadow-[1px_2px_0_var(--line-soft)]" aria-hidden="true">🗂️</span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-lg leading-tight text-ink">数据备份</h2>
+              <span className="font-hand text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-faint">JSON Backup</span>
+            </div>
+          </div>
+          <p className="mb-4 mt-3 text-sm leading-relaxed text-ink-soft">
             导出全部技巧、分类、标签和步骤清单进度为 JSON 文件；导入时可选择覆盖或合并，步骤进度会随备份一并恢复，导入前还会自动保存一份当前数据的备份。
           </p>
           <div className="flex flex-wrap gap-2">
@@ -244,9 +253,15 @@ export default function Settings() {
           />
         </section>
 
-        <section className="mt-6 rounded-sketch border-2 border-line bg-card p-5 shadow-ink">
-          <h2 className="mb-1 font-display text-lg text-ink">从 Markdown 导入</h2>
-          <p className="mb-4 text-sm leading-relaxed text-ink-soft">
+        <section className="mt-6 rounded-sketch-lg border-[1.5px] border-line bg-card p-6 shadow-ink max-[480px]:p-4">
+          <div className="mb-2 flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 rotate-2 items-center justify-center rounded-sketch border-[1.5px] border-line bg-paper-deep text-lg shadow-[1px_2px_0_var(--line-soft)]" aria-hidden="true">📝</span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-lg leading-tight text-ink">从 Markdown 导入</h2>
+              <span className="font-hand text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Markdown Import</span>
+            </div>
+          </div>
+          <p className="mb-4 mt-3 text-sm leading-relaxed text-ink-soft">
             把「导出 MD」得到的单条或合集内容粘贴到下方，也可以直接选择 .md 文件。导入会追加为新技巧，与现有技巧标题和内容都相同的条目默认跳过；同名分类与标签自动复用，缺失的会新建。
           </p>
           <textarea
@@ -256,7 +271,7 @@ export default function Settings() {
             value={markdown}
             onChange={(e) => setMarkdown(e.target.value)}
           />
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3.5 flex flex-wrap gap-2">
             <button
               type="button"
               className={btnOutline}
@@ -280,6 +295,16 @@ export default function Settings() {
             className="hidden"
             onChange={handleMarkdownFile}
           />
+        </section>
+
+        <section className="mt-6 rounded-sketch-lg border border-dashed border-line bg-paper-deep/60 px-5 py-4">
+          <h2 className="mb-1 font-display text-base text-ink">数据只保存在这台设备</h2>
+          <p className="text-sm leading-relaxed text-ink-soft">
+            LifeSkill 不会上传任何内容，技巧都存放在当前浏览器的本地存储中。换设备或清理浏览器数据前，记得先导出一份备份。
+          </p>
+          <p className="mt-2.5 text-xs tabular-nums text-ink-faint">
+            当前共 {tips.filter((t) => !t.deletedAt).length} 条技巧 · {categories.length} 个分类 · {tags.length} 个标签
+          </p>
         </section>
       </div>
 

@@ -7,7 +7,17 @@
     <title>LifeSkill - 生活小技巧</title>
     <script>
       try {
-        if (localStorage.getItem("ls_dark") === "true") {
+        var mode = localStorage.getItem("ls_theme")
+        if (mode !== "light" && mode !== "dark" && mode !== "system") {
+          var legacy = localStorage.getItem("ls_dark")
+          mode = legacy === "true" ? "dark" : legacy === "false" ? "light" : "system"
+        }
+        var isDark =
+          mode === "dark" ||
+          (mode === "system" &&
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches)
+        if (isDark) {
           document.documentElement.setAttribute("data-theme", "dark")
         }
       } catch (e) {}

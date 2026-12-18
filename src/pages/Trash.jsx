@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import ConfirmDialog from "../components/ConfirmDialog"
 import { formatDateTime } from "../utils/format"
-import { btnOutline, btnDanger, btnSm, btnPrimary, pageTitle } from "../components/ui"
+import { btnOutline, btnDanger, btnSm, btnPrimary, pageTitle, pageEyebrow, pageSubtitle } from "../components/ui"
 
 export default function Trash() {
   const { tips, restoreTip, restoreAllTips, purgeTip, emptyTrash } = useApp()
@@ -16,9 +16,13 @@ export default function Trash() {
   )
 
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className={pageTitle}><span className="hand-underline">回收站</span></h1>
+    <div className="page-enter">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className={pageEyebrow}>Recycle Bin</p>
+          <h1 className={pageTitle}><span className="hand-underline">回收站</span></h1>
+          <p className={pageSubtitle}>误删的技巧会先在这里歇一歇，随时可以恢复。</p>
+        </div>
         {trashed.length > 0 && (
           <div className="flex flex-wrap gap-2">
             <button className={`${btnOutline} ${btnSm}`} onClick={restoreAllTips}>
@@ -33,9 +37,12 @@ export default function Trash() {
 
       <div className="mx-auto max-w-[720px]">
         {trashed.length === 0 ? (
-          <div className="px-5 py-16 text-center">
-            <div className="mb-3 text-3xl">🗑️</div>
-            <h3 className="mb-4 font-display text-xl text-ink">回收站是空的</h3>
+          <div className="rounded-sketch-lg border-2 border-dashed border-line bg-card/60 px-5 py-16 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 -rotate-3 items-center justify-center rounded-full border-2 border-dashed border-line bg-paper-deep text-3xl shadow-[2px_3px_0_var(--line-soft)]">🗑️</div>
+            <h3 className="mb-2 font-display text-xl text-ink">回收站是空的</h3>
+            <p className="mx-auto mb-5 max-w-[34ch] text-sm leading-relaxed text-ink-soft">
+              这里空空如也，说明手账里的技巧都还安好。
+            </p>
             <Link to="/" className={btnPrimary}>回到首页</Link>
           </div>
         ) : (
@@ -43,10 +50,10 @@ export default function Trash() {
             {trashed.map((tip) => (
               <div
                 key={tip.id}
-                className="rounded-sketch border-[1.5px] border-line bg-card p-4 shadow-ink"
+                className="rounded-sketch border-[1.5px] border-dashed border-line bg-card/70 p-4 transition-colors duration-200 hover:border-line hover:bg-card"
               >
-                <div className="mb-1 font-display text-[15px] text-ink">{tip.title}</div>
-                <p className="mb-2 line-clamp-2 text-sm leading-relaxed text-ink-soft">{tip.content}</p>
+                <div className="mb-1 font-display text-[15.5px] text-ink">{tip.title}</div>
+                <p className="mb-3 line-clamp-2 text-sm leading-relaxed text-ink-soft">{tip.content}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs tabular-nums text-ink-faint">
                     删除于 {formatDateTime(tip.deletedAt)}

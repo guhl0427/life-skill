@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useApp } from "../context/useApp"
 import Select from "./Select"
 
 const CAT_PREVIEW = 10
 
 const chipBase =
-  "cursor-pointer whitespace-nowrap rounded-sketch border-2 px-3.5 py-1 text-[13px] transition-all duration-200 max-md:shrink-0 max-[480px]:px-2.5 max-[480px]:text-xs"
-const chipIdle = "border-line bg-card text-ink-soft hover:border-primary hover:text-primary"
-const chipActive = "border-primary bg-primary-light font-medium text-ink shadow-[1px_2px_0_var(--line-soft)]"
+  "inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-pill border-[1.5px] px-3.5 py-1.5 text-[13px] font-medium leading-none transition-all duration-200 max-md:shrink-0 max-[480px]:px-3 max-[480px]:py-1 max-[480px]:text-xs"
+const chipIdle =
+  "border-line bg-card text-ink-soft shadow-[1px_2px_0_var(--line-soft)] hover:-translate-y-px hover:border-primary hover:text-primary hover:shadow-[2px_3px_0_var(--line-soft)]"
+const chipActive =
+  "border-primary bg-primary text-on-primary shadow-[2px_2px_0_var(--line)]"
+const chipActiveSoft =
+  "border-primary bg-primary-light text-ink shadow-[1px_2px_0_var(--line-soft)]"
 const chipMore =
-  "cursor-pointer whitespace-nowrap rounded-sketch border-2 border-dashed border-line bg-paper-deep px-3.5 py-1 text-[13px] text-ink-faint transition-colors duration-200 hover:border-primary hover:text-primary max-md:shrink-0 max-[480px]:px-2.5 max-[480px]:text-xs"
+  "cursor-pointer whitespace-nowrap rounded-pill border-[1.5px] border-dashed border-line bg-paper-deep px-3.5 py-1.5 text-[13px] leading-none text-ink-faint transition-colors duration-200 hover:border-primary hover:text-primary max-md:shrink-0 max-[480px]:px-3 max-[480px]:py-1 max-[480px]:text-xs"
 const chipExtra =
-  "flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sketch border-2 border-primary bg-primary-light px-3 py-1 text-[13px] text-ink transition-colors duration-200 hover:text-primary max-md:shrink-0 max-[480px]:px-2.5 max-[480px]:text-xs"
+  "inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-pill border-[1.5px] border-primary bg-primary-light px-3 py-1.5 text-[13px] font-medium leading-none text-ink transition-all duration-200 hover:border-primary-hover hover:text-primary max-md:shrink-0 max-[480px]:px-2.5 max-[480px]:py-1 max-[480px]:text-xs"
 
 export default function FilterBar({
   activeCat,
@@ -49,28 +53,50 @@ export default function FilterBar({
   const tagPanelRef = useRef(null)
   const isAll = !activeCat && !activeStarred && !pinned && !neverUsed && !inProgress && activeTags.length === 0 && !untagged && !uncategorized && !search
 
-  // 吸附到顶部时切换为单行 + 横向滚动
-  useEffect(() => {
+  // 吸顶状态：吸附到顶部时切换为单行 + 横向滚动，并显示磨砂底框
+  useLayoutEffect(() => {
     const bar = barRef.current
     if (!bar) return
     let offset = 0
+    let lastStuck = false
+    let rafId = 0
+    const timers = []
+
     const measure = () => {
       offset = parseFloat(getComputedStyle(bar).top) || 0
     }
     const update = () => {
-      setStuck(bar.getBoundingClientRect().top <= offset + 0.5)
+      const next = bar.getBoundingClientRect().top <= offset + 1
+      if (next !== lastStuck) {
+        lastStuck = next
+        setStuck(next)
+      }
     }
     const onResize = () => {
       measure()
       update()
     }
+
     measure()
     update()
+    // 返回或刷新时滚动位置可能在挂载后才恢复，多校准几次避免吸顶状态漏判
+    if (typeof requestAnimationFrame === "function") {
+      rafId = requestAnimationFrame(update)
+    }
+    ;[120, 350, 800].forEach((ms) => timers.push(window.setTimeout(update, ms)))
     window.addEventListener("scroll", update, { passive: true })
     window.addEventListener("resize", onResize)
+    window.addEventListener("pageshow", update)
+    window.addEventListener("load", update)
+    document.addEventListener("animationend", update)
     return () => {
+      if (rafId && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId)
+      timers.forEach((id) => window.clearTimeout(id))
       window.removeEventListener("scroll", update)
       window.removeEventListener("resize", onResize)
+      window.removeEventListener("pageshow", update)
+      window.removeEventListener("load", update)
+      document.removeEventListener("animationend", update)
     }
   }, [])
 
@@ -125,11 +151,11 @@ export default function FilterBar({
     <div
       ref={barRef}
       className={
-        "sticky top-[var(--header-height)] z-[9] -mx-8 mb-6 flex flex-wrap items-center gap-3 border-b-2 px-8 py-2 transition-[border-color,box-shadow] duration-200 max-md:-mx-4 max-md:px-4 max-md:py-1.5 max-[480px]:-mx-3 max-[480px]:px-3 " +
+        "sticky top-[var(--header-height)] z-[9] -mx-8 mb-5 flex flex-wrap items-center gap-3 border-b border-dashed px-8 py-2.5 transition-[border-color,box-shadow,background-color] duration-200 max-md:-mx-4 max-md:px-4 max-md:py-2 max-[480px]:-mx-3.5 max-[480px]:px-3.5 " +
         (stuck ? "max-md:flex-nowrap " : "") +
         (stuck
-          ? "border-line-soft bg-paper shadow-[0_8px_12px_-10px_rgba(61,61,61,0.5)]"
-          : "border-transparent")
+          ? "border-line-soft bg-paper/90 shadow-[0_12px_18px_-16px_rgba(38,36,30,0.55)] backdrop-blur-md"
+          : "border-line-soft")
       }
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -187,7 +213,7 @@ export default function FilterBar({
           <button
             type="button"
             ref={tagButtonRef}
-            className={`${chipBase} ${tagOpen || activeTags.length > 0 ? chipActive : chipIdle}`}
+            className={`${chipBase} ${tagOpen || activeTags.length > 0 ? chipActiveSoft : chipIdle}`}
             onClick={() => setTagOpen((v) => !v)}
             aria-expanded={tagOpen}
           >
@@ -239,7 +265,7 @@ export default function FilterBar({
             <button
               key={cat.id}
               type="button"
-              className={`${chipBase} ${activeCat === cat.id ? chipActive : chipIdle}`}
+              className={`${chipBase} ${activeCat === cat.id ? chipActiveSoft : chipIdle}`}
               style={activeCat === cat.id ? { background: cat.color + "2E", borderColor: cat.color } : undefined}
               onClick={() => onCatChange(activeCat === cat.id ? "" : cat.id)}
               aria-pressed={activeCat === cat.id}
@@ -268,7 +294,7 @@ export default function FilterBar({
       <Select
         ariaLabel="排序方式"
         className={"shrink-0 " + (stuck ? "" : "max-md:w-full")}
-        triggerClassName="cursor-pointer rounded-sketch border-2 border-line bg-card py-1 pl-3.5 pr-3 text-[13px] text-ink-soft transition-colors duration-200 hover:border-primary hover:text-ink max-[480px]:py-0.5 max-[480px]:pl-2.5 max-[480px]:text-xs"
+        triggerClassName="cursor-pointer rounded-pill border-[1.5px] border-line bg-card py-1.5 pl-3.5 pr-3 text-[13px] font-medium text-ink-soft shadow-[1px_2px_0_var(--line-soft)] transition-all duration-200 hover:border-primary hover:text-ink max-[480px]:py-1 max-[480px]:pl-2.5 max-[480px]:text-xs"
         value={sort}
         onChange={onSortChange}
         options={[
@@ -286,24 +312,26 @@ export default function FilterBar({
       {tagOpen && (
         <div
           ref={tagPanelRef}
-          className="absolute left-0 right-0 top-full z-30 mt-1 rounded-sketch border-2 border-line bg-card p-3 shadow-ink-hover"
+          className="absolute left-0 right-0 top-full z-30 mt-2 animate-[slideUp_0.18s_ease-out] rounded-sketch border-[1.5px] border-line bg-card p-4 shadow-ink-hover"
         >
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs tracking-wider text-ink-faint">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="font-display text-sm text-ink">
               按标签筛选
-              {activeTags.length > 0 && `（已选 ${activeTags.length} 个）`}
+              {activeTags.length > 0 && (
+                <span className="ml-1 text-xs font-normal text-ink-faint">已选 {activeTags.length} 个</span>
+              )}
             </span>
             <div className="flex items-center gap-3">
               {activeTags.length > 1 && (
                 <div
                   role="group"
                   aria-label="标签匹配方式"
-                  className="flex overflow-hidden rounded-sketch-sm border-2 border-line"
+                  className="flex overflow-hidden rounded-pill border-[1.5px] border-line"
                 >
                   <button
                     type="button"
                     className={
-                      "px-2.5 py-1 text-[11px] transition-colors duration-200 " +
+                      "px-3 py-1 text-[11px] leading-none transition-colors duration-200 " +
                       (tagMode === "all"
                         ? "bg-primary text-on-primary"
                         : "bg-card text-ink-soft hover:bg-primary-light hover:text-ink")
@@ -316,7 +344,7 @@ export default function FilterBar({
                   <button
                     type="button"
                     className={
-                      "border-l-2 border-line px-2.5 py-1 text-[11px] transition-colors duration-200 " +
+                      "border-l-[1.5px] border-line px-3 py-1 text-[11px] leading-none transition-colors duration-200 " +
                       (tagMode === "any"
                         ? "bg-primary text-on-primary"
                         : "bg-card text-ink-soft hover:bg-primary-light hover:text-ink")
@@ -340,7 +368,7 @@ export default function FilterBar({
               <button
                 type="button"
                 aria-label="关闭标签筛选"
-                className="text-sm text-ink-faint transition-colors hover:text-ink"
+                className="flex h-6 w-6 items-center justify-center rounded-full text-sm text-ink-faint transition-colors hover:bg-paper-deep hover:text-ink"
                 onClick={() => setTagOpen(false)}
               >
                 ✕
