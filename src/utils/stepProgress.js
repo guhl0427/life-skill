@@ -33,7 +33,7 @@ function persistStore(store) {
 }
 
 // 只保留当前步骤范围内的有效下标，步骤被删减后旧进度自动失效
-function sanitizeIndices(indices, total) {
+export function sanitizeIndices(indices, total) {
   if (!Array.isArray(indices) || !Number.isInteger(total) || total <= 0) return []
   const valid = []
   for (const index of indices) {
@@ -105,4 +105,44 @@ export function listPendingStepProgress(tips) {
     pending.push({ id, ...item })
   }
   return pending.sort((a, b) => b.ratio - a.ratio)
+}
+
+// 导出全部步骤进度，供备份使用；只保留当前技巧列表里依然有效的条目
+export function readStepProgressMap(tips) {
+  const map = {}
+  if (!Array.isArray(tips)) return map
+
+  const store = readStore()
+  for (const tip of tips) {
+    if (!tip || !tip.id) continue
+    const indices = sanitizeIndices(store[tip.id], (tip.steps || []).length)
+    if (indices.length > 0) map[tip.id] = indices
+  }
+  return map
+}
+
+// 用备份里的进度覆盖对应技巧，其余技巧的进度保持不变，返回实际恢复的技巧数
+export function applyStepProgress(progress, tips) {
+  if (!progress || typeof progress !== "object" || Array.isArray(progress)) return 0
+  if (!Array.isArray(tips)) return 0
+
+  const stepsById = new Map(
+    tips.filter((tip) => tip && tip.id).map((tip) => [tip.id, (tip.steps || []).length])
+  )
+  const store = readStore()
+  let applied = 0
+
+  for (const [tipId, indices] of Object.entries(progress)) {
+    if (!stepsById.has(tipId)) continue
+    const next = sanitizeIndices(indices, stepsById.get(tipId))
+    if (next.length > 0) {
+      store[tipId] = next
+      applied++
+    } else {
+      delete store[tipId]
+    }
+  }
+
+  persistStore(store)
+  return applied
 }

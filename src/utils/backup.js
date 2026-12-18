@@ -1,17 +1,34 @@
+import { sanitizeIndices } from "./stepProgress"
+
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 const asString = (v) => (typeof v === "string" ? v : "")
 
 export const SNAPSHOT_KEY = "ls_backup_auto"
 
-export function buildBackup({ tips, categories, tags }) {
+export function buildBackup({ tips, categories, tags, stepProgress = {} }) {
   return {
     app: "lifeskill",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     tips,
     categories,
     tags,
+    stepProgress,
   }
+}
+
+// 只保留仍存在的技巧以及落在步骤范围内的下标，旧备份没有该字段时视为空
+function parseStepProgress(raw, tips) {
+  if (!isObject(raw)) return {}
+  const stepsById = new Map(tips.map((tip) => [tip.id, tip.steps.length]))
+  const result = {}
+  for (const [tipId, indices] of Object.entries(raw)) {
+    const total = stepsById.get(tipId)
+    if (!total) continue
+    const valid = sanitizeIndices(indices, total)
+    if (valid.length > 0) result[tipId] = valid
+  }
+  return result
 }
 
 function mergeItems(currentItems, incomingItems, pick) {
@@ -119,5 +136,5 @@ export function parseBackup(raw) {
     throw new Error("备份文件里没有可导入的数据")
   }
 
-  return { tips, categories, tags }
+  return { tips, categories, tags, stepProgress: parseStepProgress(data.stepProgress, tips) }
 }

@@ -10,6 +10,7 @@ import {
   SNAPSHOT_KEY,
 } from "../utils/backup"
 import { parseTipsMarkdown, splitImportedTips } from "../utils/markdownImport"
+import { applyStepProgress, readStepProgressMap } from "../utils/stepProgress"
 import { formatDate } from "../utils/format"
 import { btnOutline, field, pageTitle } from "../components/ui"
 
@@ -25,9 +26,11 @@ export default function Settings() {
   const markdownFileRef = useRef(null)
 
   const handleExport = () => {
-    const blob = new Blob([JSON.stringify(buildBackup({ tips, categories, tags }), null, 2)], {
-      type: "application/json",
-    })
+    const stepProgress = readStepProgressMap(tips)
+    const blob = new Blob(
+      [JSON.stringify(buildBackup({ tips, categories, tags, stepProgress }), null, 2)],
+      { type: "application/json" }
+    )
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
@@ -36,7 +39,11 @@ export default function Settings() {
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 0)
-    setNotice(`已导出 ${tips.length} 条技巧、${categories.length} 个分类、${tags.length} 个标签`)
+    const progressCount = Object.keys(stepProgress).length
+    setNotice(
+      `已导出 ${tips.length} 条技巧、${categories.length} 个分类、${tags.length} 个标签` +
+        (progressCount > 0 ? `、${progressCount} 条步骤进度` : "")
+    )
   }
 
   const handleImportFile = async (e) => {
@@ -64,20 +71,28 @@ export default function Settings() {
 
   const handleConfirmImport = (mode = "overwrite") => {
     if (!pendingImport) return
-    const current = { tips, categories, tags }
+    const current = {
+      tips,
+      categories,
+      tags,
+      stepProgress: readStepProgressMap(tips),
+    }
     const snapshotSaved = saveSnapshot(current)
     if (snapshotSaved) setHasSnapshot(true)
 
     const next = mode === "merge" ? mergeBackup(current, pendingImport) : pendingImport
     importData(next)
+    // 备份里的步骤进度按技巧 id 写回本地，换设备或恢复后可以接着勾选
+    const restoredProgress = applyStepProgress(pendingImport.stepProgress, next.tips)
 
     const prefix = snapshotSaved ? "" : "自动备份失败。"
+    const progressNote = restoredProgress > 0 ? `，恢复 ${restoredProgress} 条步骤进度` : ""
     if (mode === "merge") {
-      setNotice(`${prefix}已合并导入 ${pendingImport.tips.length} 条技巧，当前共 ${next.tips.length} 条`)
+      setNotice(`${prefix}已合并导入 ${pendingImport.tips.length} 条技巧，当前共 ${next.tips.length} 条${progressNote}`)
     } else if (pendingSource === "snapshot") {
-      setNotice(`${prefix}已恢复上次导入前的 ${next.tips.length} 条技巧`)
+      setNotice(`${prefix}已恢复上次导入前的 ${next.tips.length} 条技巧${progressNote}`)
     } else {
-      setNotice(`${prefix}已导入 ${pendingImport.tips.length} 条技巧，原有数据已被覆盖`)
+      setNotice(`${prefix}已导入 ${pendingImport.tips.length} 条技巧，原有数据已被覆盖${progressNote}`)
     }
     setPendingImport(null)
   }
@@ -179,6 +194,13 @@ export default function Settings() {
     ? pendingMarkdown.slice(0, 3).map((item) => `「${item.title}」`).join("、")
     : ""
 
+  // 备份里带了步骤进度时，在确认框里提前说明会被恢复
+  const importProgressCount = pendingImport
+    ? Object.keys(pendingImport.stepProgress || {}).length
+    : 0
+  const importProgressHint =
+    importProgressCount > 0 ? `备份中的 ${importProgressCount} 条步骤进度会一并恢复。` : ""
+
   return (
     <div>
       <h1 className={`${pageTitle} mb-6`}>
@@ -198,7 +220,7 @@ export default function Settings() {
         <section className="rounded-sketch border-2 border-line bg-card p-5 shadow-ink">
           <h2 className="mb-1 font-display text-lg text-ink">数据备份</h2>
           <p className="mb-4 text-sm leading-relaxed text-ink-soft">
-            导出全部技巧、分类和标签为 JSON 文件；导入时可选择覆盖或合并，导入前会自动保存一份当前数据的备份。
+            导出全部技巧、分类、标签和步骤清单进度为 JSON 文件；导入时可选择覆盖或合并，步骤进度会随备份一并恢复，导入前还会自动保存一份当前数据的备份。
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={btnOutline} onClick={handleExport}>
@@ -288,8 +310,8 @@ export default function Settings() {
           title={pendingSource === "snapshot" ? "恢复自动备份" : "导入备份"}
           message={
             pendingSource === "snapshot"
-              ? `将把当前数据恢复为上次导入前的 ${pendingImport.tips.length} 条技巧；当前数据会先另存为新的自动备份。`
-              : `当前数据（${tips.length} 条技巧、${categories.length} 个分类、${tags.length} 个标签）会先自动备份。覆盖导入会替换全部数据；合并导入会按 id 去重并保留更新时间较新的版本。`
+              ? `将把当前数据恢复为上次导入前的 ${pendingImport.tips.length} 条技巧；当前数据会先另存为新的自动备份。${importProgressHint}`
+              : `当前数据（${tips.length} 条技巧、${categories.length} 个分类、${tags.length} 个标签）会先自动备份。覆盖导入会替换全部数据；合并导入会按 id 去重并保留更新时间较新的版本。${importProgressHint}`
           }
           confirmText={pendingSource === "snapshot" ? "恢复备份" : "覆盖并导入"}
           secondaryText={pendingSource === "snapshot" ? undefined : "合并导入"}
