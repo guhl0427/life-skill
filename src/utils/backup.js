@@ -4,6 +4,33 @@ const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 const asString = (v) => (typeof v === "string" ? v : "")
 
 export const SNAPSHOT_KEY = "ls_backup_auto"
+export const LAST_BACKUP_KEY = "ls_last_backup_at"
+
+// 读取上次手动导出备份的时间，缺失或非法时视为从未备份
+export function readLastBackupAt() {
+  try {
+    const ts = Number(localStorage.getItem(LAST_BACKUP_KEY))
+    return Number.isFinite(ts) && ts > 0 ? ts : null
+  } catch {
+    return null
+  }
+}
+
+export function rememberLastBackup(ts = Date.now()) {
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, String(ts))
+  } catch {
+    // 存储不可用时忽略，不影响导出流程
+  }
+  return ts
+}
+
+// 距离上次备份过去的天数；从未备份时返回 null
+export function backupAgeDays(lastBackupAt, now = Date.now()) {
+  if (!lastBackupAt) return null
+  const elapsed = now - lastBackupAt
+  return elapsed <= 0 ? 0 : Math.floor(elapsed / 86400000)
+}
 
 export function buildBackup({ tips, categories, tags, stepProgress = {} }) {
   return {

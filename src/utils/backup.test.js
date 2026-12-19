@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import {
+  backupAgeDays,
   buildBackup,
+  LAST_BACKUP_KEY,
   mergeBackup,
   parseBackup,
+  readLastBackupAt,
   readSnapshot,
+  rememberLastBackup,
   saveSnapshot,
   SNAPSHOT_KEY,
 } from "./backup"
@@ -198,5 +202,28 @@ describe("parseBackup 步骤进度", () => {
     )
 
     expect(result.stepProgress).toEqual({})
+  })
+})
+
+describe("上次备份时间", () => {
+  it("记录后可读取，非法值视为从未备份", () => {
+    expect(readLastBackupAt()).toBeNull()
+
+    rememberLastBackup(1000)
+    expect(readLastBackupAt()).toBe(1000)
+    expect(localStorage.getItem(LAST_BACKUP_KEY)).toBe("1000")
+
+    localStorage.setItem(LAST_BACKUP_KEY, "not-a-time")
+    expect(readLastBackupAt()).toBeNull()
+  })
+
+  it("按天计算距上次备份的天数", () => {
+    const now = Date.UTC(2026, 11, 19, 12, 0, 0)
+
+    expect(backupAgeDays(null, now)).toBeNull()
+    expect(backupAgeDays(now - 86400000 * 3, now)).toBe(3)
+    expect(backupAgeDays(now - 1000, now)).toBe(0)
+    // 时间在未来时按 0 处理，避免出现负数天数
+    expect(backupAgeDays(now + 86400000, now)).toBe(0)
   })
 })
