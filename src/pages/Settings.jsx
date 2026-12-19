@@ -1,18 +1,25 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useApp } from "../context/useApp"
 import ConfirmDialog from "../components/ConfirmDialog"
 import {
+  backupAgeDays,
   buildBackup,
   parseBackup,
   mergeBackup,
+  readLastBackupAt,
   readSnapshot,
+  rememberLastBackup,
   saveSnapshot,
   SNAPSHOT_KEY,
 } from "../utils/backup"
 import { parseTipsMarkdown, splitImportedTips } from "../utils/markdownImport"
 import { applyStepProgress, readStepProgressMap } from "../utils/stepProgress"
+import { collectStorageUsage, formatBytes } from "../utils/storageUsage"
 import { formatDate } from "../utils/format"
 import { btnOutline, field, pageTitle, pageEyebrow, pageSubtitle } from "../components/ui"
+
+// 超过两周没有导出备份就给出提醒
+const BACKUP_REMINDER_DAYS = 14
 
 export default function Settings() {
   const { tips, categories, tags, importData, addTip, addCategory, addTag } = useApp()
@@ -20,10 +27,18 @@ export default function Settings() {
   const [pendingImport, setPendingImport] = useState(null)
   const [pendingSource, setPendingSource] = useState("file")
   const [hasSnapshot, setHasSnapshot] = useState(() => Boolean(localStorage.getItem(SNAPSHOT_KEY)))
+  const [lastBackupAt, setLastBackupAt] = useState(() => readLastBackupAt())
+  const [storageUsage, setStorageUsage] = useState(() => collectStorageUsage())
   const [markdown, setMarkdown] = useState("")
   const [pendingMarkdown, setPendingMarkdown] = useState(null)
   const fileRef = useRef(null)
   const markdownFileRef = useRef(null)
+
+  // 数据写入本地存储发生在状态更新之后，等这一轮写入完成再统计占用
+  useEffect(() => {
+    const timer = setTimeout(() => setStorageUsage(collectStorageUsage()), 0)
+    return () => clearTimeout(timer)
+  }, [tips, categories, tags])
 
   const handleExport = () => {
     const stepProgress = readStepProgressMap(tips)
@@ -44,6 +59,8 @@ export default function Settings() {
       `已导出 ${tips.length} 条技巧、${categories.length} 个分类、${tags.length} 个标签` +
         (progressCount > 0 ? `、${progressCount} 条步骤进度` : "")
     )
+    setLastBackupAt(rememberLastBackup())
+    setStorageUsage(collectStorageUsage())
   }
 
   const handleImportFile = async (e) => {
@@ -201,6 +218,13 @@ export default function Settings() {
   const importProgressHint =
     importProgressCount > 0 ? `备份中的 ${importProgressCount} 条步骤进度会一并恢复。` : ""
 
+  // 从未备份或超过提醒周期时给出醒目的备份提示
+  const backupDays = backupAgeDays(lastBackupAt)
+  const backupLabel =
+    backupDays === null ? "未备份" : backupDays === 0 ? "今天" : `${backupDays} 天前`
+  const backupDateNote = lastBackupAt ? formatDate(lastBackupAt) : ""
+  const backupStale = backupDays === null || backupDays >= BACKUP_REMINDER_DAYS
+
   return (
     <div className="page-enter">
       <div className="mb-6">
@@ -297,12 +321,55 @@ export default function Settings() {
           />
         </section>
 
-        <section className="mt-6 rounded-sketch-lg border border-dashed border-line bg-paper-deep/60 px-5 py-4">
-          <h2 className="mb-1 font-display text-base text-ink">数据只保存在这台设备</h2>
+        <section
+          aria-labelledby="local-data-heading"
+          className="mt-6 rounded-sketch-lg border border-dashed border-line bg-paper-deep/60 px-5 py-4"
+        >
+          <div className="mb-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <h2 id="local-data-heading" className="font-display text-base text-ink">本地数据状态</h2>
+            <span className="font-hand text-[13px] font-semibold uppercase tracking-[0.14em] text-ink-faint">
+              On This Device
+            </span>
+          </div>
           <p className="text-sm leading-relaxed text-ink-soft">
             LifeSkill 不会上传任何内容，技巧都存放在当前浏览器的本地存储中。换设备或清理浏览器数据前，记得先导出一份备份。
           </p>
-          <p className="mt-2.5 text-xs tabular-nums text-ink-faint">
+
+          <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div className="rounded-sketch border-[1.5px] border-line bg-card px-3.5 py-2.5 shadow-[1px_2px_0_var(--line-soft)]">
+              <div className="font-display text-lg leading-tight tabular-nums text-primary">
+                {formatBytes(storageUsage.totalBytes)}
+              </div>
+              <div className="mt-0.5 text-[11px] tracking-wider text-ink-faint">本地占用</div>
+            </div>
+            <div className="rounded-sketch border-[1.5px] border-line bg-card px-3.5 py-2.5 shadow-[1px_2px_0_var(--line-soft)]">
+              <div className="font-display text-lg leading-tight tabular-nums text-primary">
+                {storageUsage.keyCount}
+              </div>
+              <div className="mt-0.5 text-[11px] tracking-wider text-ink-faint">数据项</div>
+            </div>
+            <div className="rounded-sketch border-[1.5px] border-line bg-card px-3.5 py-2.5 shadow-[1px_2px_0_var(--line-soft)]">
+              <div className="font-display text-lg leading-tight tabular-nums text-primary">
+                {backupLabel}
+              </div>
+              <div className="mt-0.5 text-[11px] tracking-wider text-ink-faint">
+                上次备份{backupDateNote ? " · " + backupDateNote : ""}
+              </div>
+            </div>
+          </div>
+
+          {backupStale && (
+            <p className="mt-3 flex items-start gap-2 rounded-sketch border-[1.5px] border-accent bg-accent-light px-3.5 py-2.5 text-[13px] leading-relaxed text-ink">
+              <span aria-hidden="true">⚠️</span>
+              <span>
+                {lastBackupAt
+                  ? `上次备份已是 ${backupDays} 天前，建议现在导出一份，避免误删或浏览器清理数据后无法找回。`
+                  : "还没有导出过备份，建议先导出一份，避免误删或浏览器清理数据后无法找回。"}
+              </span>
+            </p>
+          )}
+
+          <p className="mt-3 text-xs tabular-nums text-ink-faint">
             当前共 {tips.filter((t) => !t.deletedAt).length} 条技巧 · {categories.length} 个分类 · {tags.length} 个标签
           </p>
         </section>

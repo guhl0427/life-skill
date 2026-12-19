@@ -243,3 +243,40 @@ describe("Settings Markdown 导入去重", () => {
     expect(JSON.parse(localStorage.getItem("ls_tips"))).toHaveLength(3)
   })
 })
+
+describe("Settings 本地数据状态", () => {
+  const statusRegion = () => screen.getByRole("region", { name: "本地数据状态" })
+
+  it("展示本地占用、数据项与备份提醒", () => {
+    renderSettings()
+
+    const region = statusRegion()
+    expect(within(region).getByText("本地占用")).toBeInTheDocument()
+    expect(within(region).getByText(/^\d+(\.\d+)? (B|KB|MB)$/)).toBeInTheDocument()
+    expect(within(region).getByText("数据项")).toBeInTheDocument()
+    expect(within(region).getByText("未备份")).toBeInTheDocument()
+    expect(region).toHaveTextContent("还没有导出过备份")
+  })
+
+  it("导出备份后记录时间并移除提醒", async () => {
+    renderSettings()
+    expect(statusRegion()).toHaveTextContent("还没有导出过备份")
+
+    fireEvent.click(screen.getByRole("button", { name: "导出备份" }))
+    await screen.findByRole("status")
+
+    expect(statusRegion()).toHaveTextContent("今天")
+    expect(statusRegion()).not.toHaveTextContent("还没有导出过备份")
+    expect(Number(localStorage.getItem("ls_last_backup_at"))).toBeGreaterThan(0)
+  })
+
+  it("超过两周未备份时按天数提醒", () => {
+    localStorage.setItem("ls_last_backup_at", String(Date.now() - 20 * 86400000))
+
+    renderSettings()
+
+    const region = statusRegion()
+    expect(within(region).getByText("20 天前")).toBeInTheDocument()
+    expect(within(region).getByText(/上次备份已是 20 天前/)).toBeInTheDocument()
+  })
+})
