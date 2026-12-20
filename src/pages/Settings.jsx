@@ -253,7 +253,7 @@ export default function Settings() {
             </div>
           </div>
           <p className="mb-4 mt-3 text-sm leading-relaxed text-ink-soft">
-            导出全部技巧、分类、标签和步骤清单进度为 JSON 文件；导入时可选择覆盖或合并，步骤进度会随备份一并恢复，导入前还会自动保存一份当前数据的备份。
+            导出全部技巧、分类、标签、使用记录和步骤清单进度为 JSON 文件；导入时可选择覆盖或合并，使用记录与步骤进度会随备份一并恢复，导入前还会自动保存一份当前数据的备份。
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={btnOutline} onClick={handleExport}>
