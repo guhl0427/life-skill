@@ -5,6 +5,7 @@ import {
   buildActivityStreak,
   buildUsageHistory,
   buildWeekActivity,
+  sanitizeUsageLog,
   USAGE_LOG_LIMIT,
 } from "./usageActivity"
 
@@ -212,5 +213,27 @@ describe("appendUsageLog", () => {
     expect(next).toHaveLength(USAGE_LOG_LIMIT)
     expect(next[0]).toBe(6)
     expect(next[next.length - 1]).toBe(999)
+  })
+})
+
+describe("sanitizeUsageLog", () => {
+  it("过滤非法值并按时间升序排列", () => {
+    expect(sanitizeUsageLog([300, "100", null, -1, 0, 100, Number.NaN, 200])).toEqual([
+      100, 200, 300,
+    ])
+  })
+
+  it("非数组输入返回空数组", () => {
+    expect(sanitizeUsageLog(undefined)).toEqual([])
+    expect(sanitizeUsageLog("100")).toEqual([])
+  })
+
+  it("超长记录只保留最近的时间点", () => {
+    const many = Array.from({ length: USAGE_LOG_LIMIT + 3 }, (_, index) => index + 1)
+    const result = sanitizeUsageLog(many)
+
+    expect(result).toHaveLength(USAGE_LOG_LIMIT)
+    expect(result[0]).toBe(4)
+    expect(result[result.length - 1]).toBe(USAGE_LOG_LIMIT + 3)
   })
 })
