@@ -184,6 +184,45 @@ export function buildUsageHistory(tip, limit = 5) {
   return groups.slice(0, limit)
 }
 
+// 按分类汇总技巧数与累计使用次数，已删除技巧不计入，失效分类归入未分类
+export function buildCategoryUsage(tips, categories) {
+  const active = Array.isArray(tips) ? tips.filter((tip) => tip && !tip.deletedAt) : []
+  const categoryList = Array.isArray(categories) ? categories.filter((cat) => cat && cat.id) : []
+  const knownIds = new Set(categoryList.map((cat) => cat.id))
+  const counts = new Map(
+    categoryList.map((cat) => [cat.id, { tipCount: 0, usageCount: 0 }])
+  )
+  let uncategorizedTips = 0
+  let uncategorizedUsage = 0
+  let totalUsage = 0
+
+  for (const tip of active) {
+    const usage =
+      typeof tip.usageCount === "number" && tip.usageCount > 0 ? tip.usageCount : 0
+    totalUsage += usage
+    if (tip.categoryId && knownIds.has(tip.categoryId)) {
+      const bucket = counts.get(tip.categoryId)
+      bucket.tipCount += 1
+      bucket.usageCount += usage
+    } else {
+      uncategorizedTips += 1
+      uncategorizedUsage += usage
+    }
+  }
+
+  const items = categoryList.map((cat) => {
+    const bucket = counts.get(cat.id) || { tipCount: 0, usageCount: 0 }
+    return { ...cat, tipCount: bucket.tipCount, usageCount: bucket.usageCount }
+  })
+
+  return {
+    items,
+    uncategorized: { tipCount: uncategorizedTips, usageCount: uncategorizedUsage },
+    totalTips: active.length,
+    totalUsage,
+  }
+}
+
 // 连续活跃天数：今天（或昨天）有活动即视为连续未中断，同时返回历史最长连续天数
 export function buildActivityStreak(tips, now = Date.now()) {
   const ordinals = activityOrdinals(tips)

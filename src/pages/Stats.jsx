@@ -1,9 +1,14 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import { pageTitle, pageEyebrow, pageSubtitle, btnPrimary } from "../components/ui"
 import { formatDate } from "../utils/format"
-import { buildActivityStreak, buildActivityHeatmap, buildWeekActivity } from "../utils/usageActivity"
+import {
+  buildActivityStreak,
+  buildActivityHeatmap,
+  buildCategoryUsage,
+  buildWeekActivity,
+} from "../utils/usageActivity"
 
 // 热力图色阶：0 为无记录，1-4 表示当天活动量由少到多
 const HEAT_LEVELS = [
@@ -49,8 +54,14 @@ function StatCard({ value, label, note, accent = "bg-primary", hero = false }) {
 const quickLink =
   "group flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-[2px_3px_0_var(--line-soft)] transition-all duration-200 hover:-translate-y-px hover:border-primary hover:shadow-ink"
 
+const modeButtonBase =
+  "px-3 py-1 text-[11px] leading-none transition-colors duration-200"
+const modeButtonActive = "bg-primary text-on-primary"
+const modeButtonIdle = "bg-card text-ink-soft hover:bg-primary-light hover:text-ink"
+
 export default function Stats() {
   const { tips, categories, tags } = useApp()
+  const [distributionMode, setDistributionMode] = useState("tips")
 
   const stats = useMemo(() => {
     const active = tips.filter((t) => !t.deletedAt)
@@ -126,12 +137,13 @@ export default function Stats() {
     )
     const streak = buildActivityStreak(active)
     const heatmap = buildActivityHeatmap(active)
+    const categoryUsage = buildCategoryUsage(active, categories)
 
     return {
       total, starred, usedCats, unusedCats, uncategorizedStat,
       tagCounts, untagged, trashedCount,
       totalUsage, usedTips, neverUsed, topUsed, staleTips,
-      week, weekMax, streak, heatmap,
+      week, weekMax, streak, heatmap, categoryUsage,
     }
   }, [tips, categories, tags])
 
@@ -154,6 +166,23 @@ export default function Stats() {
   const barHeight = (count) =>
     count > 0 ? Math.max(6, Math.round((count / stats.weekMax) * 100)) + "%" : "2px"
   const weekdayLabels = stats.heatmap.columns[0]?.days.map((day) => day.weekday) || []
+  const usageMode = distributionMode === "usage"
+  const usageTotal = stats.categoryUsage.totalUsage
+  const usageCats = stats.categoryUsage.items
+    .filter((cat) => cat.usageCount > 0)
+    .sort(
+      (a, b) =>
+        b.usageCount - a.usageCount ||
+        b.tipCount - a.tipCount ||
+        a.name.localeCompare(b.name, "zh")
+    )
+    .map((cat) => ({
+      ...cat,
+      percentage: usageTotal > 0 ? Math.round((cat.usageCount / usageTotal) * 100) : 0,
+    }))
+  const uncategorizedUsage = stats.categoryUsage.uncategorized
+  const uncategorizedUsagePercentage =
+    usageTotal > 0 ? Math.round((uncategorizedUsage.usageCount / usageTotal) * 100) : 0
 
   return (
     <div className="page-enter">
@@ -375,9 +404,36 @@ export default function Stats() {
         </Link>
       </div>
 
-      <h2 className="mb-3.5 font-display text-lg text-ink">分类分布</h2>
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-lg text-ink">分类分布</h2>
+        <div
+          role="group"
+          aria-label="分类分布统计方式"
+          className="flex overflow-hidden rounded-pill border-[1.5px] border-line bg-card shadow-[1px_2px_0_var(--line-soft)]"
+        >
+          <button
+            type="button"
+            className={modeButtonBase + " " + (usageMode ? modeButtonIdle : modeButtonActive)}
+            aria-pressed={!usageMode}
+            onClick={() => setDistributionMode("tips")}
+          >
+            按技巧数
+          </button>
+          <button
+            type="button"
+            className={
+              modeButtonBase + " border-l-[1.5px] border-line " +
+              (usageMode ? modeButtonActive : modeButtonIdle)
+            }
+            aria-pressed={usageMode}
+            onClick={() => setDistributionMode("usage")}
+          >
+            按使用次数
+          </button>
+        </div>
+      </div>
       <div className="mb-8 flex flex-col gap-3.5 rounded-sketch-lg border-[1.5px] border-line bg-card p-5 shadow-ink max-[480px]:p-4">
-        {stats.usedCats.map((cat) => (
+        {!usageMode && stats.usedCats.map((cat) => (
           <div key={cat.id}>
             <div className="mb-1.5 flex justify-between gap-3 text-sm">
               <span className="font-display">{cat.emoji} {cat.name}</span>
@@ -391,7 +447,7 @@ export default function Stats() {
             </div>
           </div>
         ))}
-        {stats.uncategorizedStat.count > 0 && (
+        {!usageMode && stats.uncategorizedStat.count > 0 && (
           <div>
             <div className="mb-1.5 flex justify-between gap-3 text-sm">
               <span className="font-display">📥 未分类</span>
@@ -404,6 +460,53 @@ export default function Stats() {
               />
             </div>
           </div>
+        )}
+
+        {usageMode && usageTotal === 0 && (
+          <p className="text-sm leading-relaxed text-ink-faint">
+            还没有使用记录，在技巧里点“今天用到了”后就能看到各分类的使用情况。
+          </p>
+        )}
+        {usageMode && usageTotal > 0 && (
+          <>
+            <p className="text-xs tabular-nums text-ink-faint">
+              按使用次数统计 · 累计 {usageTotal} 次使用
+            </p>
+            {usageCats.map((cat) => (
+              <div key={cat.id}>
+                <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
+                  <span className="font-display">{cat.emoji} {cat.name}</span>
+                  <span className="text-[13px] tabular-nums text-ink-soft">
+                    {cat.usageCount} 次
+                    <span className="text-ink-faint"> · {cat.tipCount} 条技巧</span>
+                  </span>
+                </div>
+                <div className="h-2.5 overflow-hidden rounded-full border border-line-soft bg-paper-deep">
+                  <div
+                    className="h-full min-w-1 rounded-full transition-[width] duration-[600ms] ease-spring"
+                    style={{ width: cat.percentage + "%", background: cat.color }}
+                  />
+                </div>
+              </div>
+            ))}
+            {uncategorizedUsage.usageCount > 0 && (
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
+                  <span className="font-display">📥 未分类</span>
+                  <span className="text-[13px] tabular-nums text-ink-soft">
+                    {uncategorizedUsage.usageCount} 次
+                    <span className="text-ink-faint"> · {uncategorizedUsage.tipCount} 条技巧</span>
+                  </span>
+                </div>
+                <div className="h-2.5 overflow-hidden rounded-full border border-line-soft bg-paper-deep">
+                  <div
+                    className="h-full min-w-1 rounded-full bg-ink-faint transition-[width] duration-[600ms] ease-spring"
+                    style={{ width: uncategorizedUsagePercentage + "%" }}
+                  />
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 
