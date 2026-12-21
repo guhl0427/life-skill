@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { AppProvider } from "../context/AppContext"
 import Stats from "./Stats"
@@ -61,6 +61,77 @@ describe("Stats 分类分布", () => {
     expect(screen.getByText("2 / 3")).toBeInTheDocument()
     expect(screen.getByText("1 / 3")).toBeInTheDocument()
     expect(screen.getByText("📥 未分类")).toBeInTheDocument()
+  })
+})
+
+describe("Stats 分类使用分布", () => {
+  function makeTip(overrides) {
+    return {
+      id: "t",
+      title: "技巧",
+      content: "",
+      categoryId: null,
+      tagIds: [],
+      starred: false,
+      createdAt: 1,
+      updatedAt: 1,
+      ...overrides,
+    }
+  }
+
+  it("可切换为按使用次数统计并重新排序", () => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        makeTip({ id: "t1", categoryId: "cat-1", createdAt: 1 }),
+        makeTip({ id: "t2", categoryId: "cat-1", usageCount: 1, createdAt: 2 }),
+        makeTip({ id: "t3", categoryId: "cat-1", usageCount: 1, createdAt: 3 }),
+        makeTip({ id: "t4", categoryId: "cat-2", usageCount: 5, createdAt: 4 }),
+        makeTip({ id: "t5", categoryId: null, usageCount: 1, createdAt: 5 }),
+        makeTip({ id: "t6", categoryId: null, createdAt: 6 }),
+      ])
+    )
+    renderStats()
+
+    fireEvent.click(screen.getByRole("button", { name: "按使用次数" }))
+
+    expect(screen.getByRole("button", { name: "按使用次数" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByRole("button", { name: "按技巧数" })).toHaveAttribute("aria-pressed", "false")
+
+    const summary = screen.getByText("按使用次数统计 · 累计 8 次使用")
+    const card = summary.closest("div")
+    const names = within(card)
+      .getAllByText((content) => content.includes("清洁妙招") || content.includes("收纳整理"))
+      .map((el) => el.textContent)
+    expect(names).toEqual(["📦 收纳整理", "🧹 清洁妙招"])
+    expect(within(card).getByText("5 次")).toBeInTheDocument()
+    expect(within(card).getByText(/1 条技巧/)).toBeInTheDocument()
+    expect(within(card).getByText("2 次")).toBeInTheDocument()
+    expect(within(card).getByText(/3 条技巧/)).toBeInTheDocument()
+    expect(within(card).getByText("📥 未分类")).toBeInTheDocument()
+    expect(within(card).getByText("1 次")).toBeInTheDocument()
+    expect(within(card).getByText(/2 条技巧/)).toBeInTheDocument()
+    expect(within(card).queryByText("3 / 6")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "按技巧数" }))
+    expect(screen.getByText("3 / 6")).toBeInTheDocument()
+    expect(screen.getByText("1 / 6")).toBeInTheDocument()
+    expect(screen.getByText("2 / 6")).toBeInTheDocument()
+  })
+
+  it("没有任何使用记录时给出空状态提示", () => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([makeTip({ id: "t1", categoryId: "cat-1" })])
+    )
+    renderStats()
+
+    fireEvent.click(screen.getByRole("button", { name: "按使用次数" }))
+
+    expect(
+      screen.getByText("还没有使用记录，在技巧里点“今天用到了”后就能看到各分类的使用情况。")
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/按使用次数统计/)).not.toBeInTheDocument()
   })
 })
 
