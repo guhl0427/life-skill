@@ -3,6 +3,7 @@ import {
   appendUsageLog,
   buildActivityHeatmap,
   buildActivityStreak,
+  buildCategoryUsage,
   buildUsageHistory,
   buildWeekActivity,
   USAGE_LOG_LIMIT,
@@ -165,6 +166,45 @@ describe("buildActivityStreak", () => {
 
   it("没有记录时返回 0", () => {
     expect(buildActivityStreak([], now)).toEqual({ current: 0, best: 0 })
+  })
+})
+
+describe("buildCategoryUsage", () => {
+  it("按分类汇总技巧数与累计使用次数，并过滤已删除技巧", () => {
+    const categories = [
+      { id: "cat-1", name: "清洁" },
+      { id: "cat-2", name: "收纳" },
+      { id: "cat-3", name: "空分类" },
+    ]
+    const tips = [
+      { id: "a", categoryId: "cat-1", usageCount: 3 },
+      { id: "b", categoryId: "cat-1", usageCount: 0 },
+      { id: "c", categoryId: "cat-1" },
+      { id: "d", categoryId: "cat-2", usageCount: 2 },
+      { id: "e", categoryId: "missing", usageCount: 1 },
+      { id: "f", categoryId: null, usageCount: 4 },
+      { id: "g", categoryId: "cat-2", usageCount: 9, deletedAt: 1 },
+    ]
+
+    const result = buildCategoryUsage(tips, categories)
+
+    expect(result.totalTips).toBe(6)
+    expect(result.totalUsage).toBe(10)
+    expect(result.items).toEqual([
+      { id: "cat-1", name: "清洁", tipCount: 3, usageCount: 3 },
+      { id: "cat-2", name: "收纳", tipCount: 1, usageCount: 2 },
+      { id: "cat-3", name: "空分类", tipCount: 0, usageCount: 0 },
+    ])
+    expect(result.uncategorized).toEqual({ tipCount: 2, usageCount: 5 })
+  })
+
+  it("忽略异常输入并兼容不存在的使用次数", () => {
+    expect(buildCategoryUsage(null, null)).toEqual({
+      items: [],
+      uncategorized: { tipCount: 0, usageCount: 0 },
+      totalTips: 0,
+      totalUsage: 0,
+    })
   })
 })
 
