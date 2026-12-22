@@ -9,6 +9,7 @@ import Select from "../components/Select"
 import { matchesTip, sortByRelevance } from "../utils/search"
 import { readRecentTipIds, clearRecentTips } from "../utils/recentTips"
 import { listPendingStepProgress, buildStepProgress } from "../utils/stepProgress"
+import { isStaleUsage } from "../utils/usageActivity"
 import { downloadTipsMarkdown } from "../utils/exportTip"
 import Icon from "../components/Icon"
 import { btnOutline, btnDanger, btnSm, btnPrimary, pageTitle, pageEyebrow, pageSubtitle } from "../components/ui"
@@ -43,7 +44,9 @@ export default function Home() {
   )
   const tagMode = searchParams.get("tagMode") === "any" ? "any" : "all"
   const untaggedOnly = searchParams.get("untagged") === "1"
-  const neverUsedOnly = searchParams.get("usage") === "never"
+  const usageParam = searchParams.get("usage") || ""
+  const neverUsedOnly = usageParam === "never"
+  const staleOnly = usageParam === "stale"
   const inProgressOnly = searchParams.get("steps") === "active"
   const sortParam = searchParams.get("sort")
   const sort = useMemo(() => resolveSort(sortParam, search), [sortParam, search])
@@ -104,6 +107,9 @@ export default function Home() {
     }
     if (untaggedOnly) result = result.filter((t) => !(t.tagIds || []).length)
     if (neverUsedOnly) result = result.filter((t) => !(t.usageCount || 0))
+    if (staleOnly) {
+      result = result.filter((t) => isStaleUsage(t))
+    }
     // 只看勾选了部分步骤、还没做完的技巧
     if (inProgressOnly) {
       result = result.filter((t) => {
@@ -125,7 +131,7 @@ export default function Home() {
     // 置顶的技巧始终排在最前，其余保持当前排序
     result.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
     return result
-  }, [tips, activeCat, activeTags, tagMode, untaggedOnly, neverUsedOnly, inProgressOnly, stepProgress, search, sort, activeStarred, pinnedOnly, categoryMap, tagMap])
+  }, [tips, activeCat, activeTags, tagMode, untaggedOnly, neverUsedOnly, staleOnly, inProgressOnly, stepProgress, search, sort, activeStarred, pinnedOnly, categoryMap, tagMap])
 
   // 最近浏览按记录顺序取出仍存在的技巧，过滤已删除或已失效的条目
   const recentTips = useMemo(
@@ -145,8 +151,14 @@ export default function Home() {
   const pendingSteps = useMemo(() => listPendingStepProgress(tips), [tips])
   const visiblePendingSteps = pendingSteps.slice(0, 3)
 
+  // 统计用过但很久没再用的技巧数量，供筛选芯片展示
+  const staleCount = useMemo(
+    () => tips.filter((t) => !t.deletedAt && isStaleUsage(t)).length,
+    [tips]
+  )
+
   // 筛选条件变化时清空选中项，避免误删看不见的技巧
-  const selectionKey = [activeCat, activeTags.join(","), tagMode, untaggedOnly, activeStarred, pinnedOnly, neverUsedOnly, inProgressOnly, search].join("|")
+  const selectionKey = [activeCat, activeTags.join(","), tagMode, untaggedOnly, activeStarred, pinnedOnly, usageParam, inProgressOnly, search].join("|")
   const [selectionFilter, setSelectionFilter] = useState(selectionKey)
   if (selectionFilter !== selectionKey) {
     setSelectionFilter(selectionKey)
@@ -172,6 +184,14 @@ export default function Home() {
     const params = new URLSearchParams(searchParams)
     if (neverUsedOnly) params.delete("usage")
     else params.set("usage", "never")
+    setSearchParams(params)
+  }
+
+  // 切换“久未使用”筛选，集中复习用过但很久没再用的技巧
+  const handleStaleChange = () => {
+    const params = new URLSearchParams(searchParams)
+    if (staleOnly) params.delete("usage")
+    else params.set("usage", "stale")
     setSearchParams(params)
   }
 
@@ -320,7 +340,7 @@ export default function Home() {
     setNotice(`已导出 ${filtered.length} 条技巧为 Markdown`)
   }
 
-  const hasFilters = Boolean(search || activeCat || activeStarred || pinnedOnly || neverUsedOnly || inProgressOnly || activeTags.length || untaggedOnly)
+  const hasFilters = Boolean(search || activeCat || activeStarred || pinnedOnly || neverUsedOnly || staleOnly || inProgressOnly || activeTags.length || untaggedOnly)
 
   return (
     <div className="page-enter">
@@ -429,6 +449,9 @@ export default function Home() {
         onPinnedChange={handlePinnedChange}
         neverUsed={neverUsedOnly}
         onNeverUsedChange={handleUsageChange}
+        stale={staleOnly}
+        onStaleChange={handleStaleChange}
+        staleCount={staleCount}
         inProgress={inProgressOnly}
         onInProgressChange={handleStepsChange}
         inProgressCount={pendingSteps.length}

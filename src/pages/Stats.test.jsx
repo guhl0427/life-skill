@@ -387,4 +387,56 @@ describe("Stats 使用状态入口", () => {
     expect(link).toHaveAttribute("href", "/?usage=never")
     expect(link).toHaveTextContent("1")
   })
+
+  it("提供久未使用技巧的筛选入口与数量", () => {
+    const day = 86400000
+    const now = Date.now()
+
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "stale",
+          title: "很久没用",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 2,
+          lastUsedAt: now - 40 * day,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: "fresh",
+          title: "最近用过",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 1,
+          lastUsedAt: now - 2 * day,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+        {
+          id: "never",
+          title: "没用过",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 0,
+          createdAt: 3,
+          updatedAt: 3,
+        },
+      ])
+    )
+
+    renderStats()
+
+    const link = screen.getByRole("link", { name: /久未使用技巧/ })
+    expect(link).toHaveAttribute("href", "/?usage=stale")
+    expect(link).toHaveTextContent("1")
+  })
 })
