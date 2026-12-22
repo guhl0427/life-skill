@@ -8,6 +8,7 @@ import {
   buildActivityHeatmap,
   buildCategoryUsage,
   buildWeekActivity,
+  isStaleUsage,
 } from "../utils/usageActivity"
 
 // 热力图色阶：0 为无记录，1-4 表示当天活动量由少到多
@@ -114,6 +115,7 @@ export default function Stats() {
     const untagged = active.filter((t) => !(t.tagIds || []).length).length
     const trashedCount = tips.filter((t) => t.deletedAt).length
     const neverUsed = total - usedTips
+    const staleUsageCount = active.filter((tip) => isStaleUsage(tip)).length
     const topUsed = active
       .filter((tip) => (tip.usageCount || 0) > 0)
       .sort(
@@ -142,7 +144,7 @@ export default function Stats() {
     return {
       total, starred, usedCats, unusedCats, uncategorizedStat,
       tagCounts, untagged, trashedCount,
-      totalUsage, usedTips, neverUsed, topUsed, staleTips,
+      totalUsage, usedTips, neverUsed, staleUsageCount, topUsed, staleTips,
       week, weekMax, streak, heatmap, categoryUsage,
     }
   }, [tips, categories, tags])
@@ -540,6 +542,10 @@ export default function Stats() {
         <Link to="/?usage=never" className={quickLink}>
           <span className="text-[13px] text-ink-soft">🌱 从未使用技巧</span>
           <span className="font-display text-xl tabular-nums text-primary">{stats.neverUsed}</span>
+        </Link>
+        <Link to="/?usage=stale" className={quickLink}>
+          <span className="text-[13px] text-ink-soft">⏰ 久未使用技巧</span>
+          <span className="font-display text-xl tabular-nums text-primary">{stats.staleUsageCount}</span>
         </Link>
         <Link to="/categories" className={quickLink}>
           <span className="text-[13px] text-ink-soft">📋 空分类</span>

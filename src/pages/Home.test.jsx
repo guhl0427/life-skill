@@ -812,6 +812,97 @@ describe("Home 置顶筛选", () => {
   })
 })
 
+describe("Home 久未使用筛选", () => {
+  const DAY = 86400000
+
+  beforeEach(() => {
+    const now = Date.now()
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "stale-tip",
+          title: "久未使用技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 2,
+          lastUsedAt: now - 40 * DAY,
+          createdAt: 4,
+          updatedAt: 4,
+        },
+        {
+          id: "fresh-tip",
+          title: "最近用过技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 1,
+          lastUsedAt: now - 3 * DAY,
+          createdAt: 3,
+          updatedAt: 3,
+        },
+        {
+          id: "never-tip",
+          title: "从未用过技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 0,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+        {
+          id: "deleted-stale-tip",
+          title: "已删除的久未使用技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 1,
+          lastUsedAt: now - 60 * DAY,
+          deletedAt: now - DAY,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+  })
+
+  it("通过链接只展示用过且久未使用的技巧，并显示未删除的数量", () => {
+    renderHome(["/?usage=stale"])
+
+    const grid = cardGrid()
+    expect(within(grid).getByText("久未使用技巧")).toBeInTheDocument()
+    expect(within(grid).queryByText("最近用过技巧")).not.toBeInTheDocument()
+    expect(within(grid).queryByText("从未用过技巧")).not.toBeInTheDocument()
+    expect(within(grid).queryByText("已删除的久未使用技巧")).not.toBeInTheDocument()
+
+    const chip = screen.getByRole("button", { name: /久未使用/ })
+    expect(chip).toHaveAttribute("aria-pressed", "true")
+    expect(chip).toHaveTextContent("1")
+  })
+
+  it("点击久未使用可切换筛选，并通过全部恢复", () => {
+    renderHome()
+
+    fireEvent.click(screen.getByRole("button", { name: /久未使用/ }))
+
+    expect(within(cardGrid()).getByText("久未使用技巧")).toBeInTheDocument()
+    expect(within(cardGrid()).queryByText("最近用过技巧")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /久未使用/ })).toHaveAttribute("aria-pressed", "true")
+
+    fireEvent.click(screen.getByRole("button", { name: "全部" }))
+
+    expect(within(cardGrid()).getByText("最近用过技巧")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("从未用过技巧")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /久未使用/ })).toHaveAttribute("aria-pressed", "false")
+  })
+})
+
 describe("Home 使用状态筛选", () => {
   beforeEach(() => {
     localStorage.setItem(

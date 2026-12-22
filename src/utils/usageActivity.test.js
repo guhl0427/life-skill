@@ -6,7 +6,9 @@ import {
   buildCategoryUsage,
   buildUsageHistory,
   buildWeekActivity,
+  isStaleUsage,
   sanitizeUsageLog,
+  STALE_USAGE_DAYS,
   USAGE_LOG_LIMIT,
 } from "./usageActivity"
 
@@ -237,6 +239,31 @@ describe("buildUsageHistory", () => {
 
   it("没有使用记录时返回空数组", () => {
     expect(buildUsageHistory({})).toEqual([])
+  })
+})
+
+describe("isStaleUsage", () => {
+  const DAY = 86400000
+
+  it("用过且超过阈值天数未再使用的技巧视为久未使用", () => {
+    const days = STALE_USAGE_DAYS
+
+    expect(isStaleUsage({ usageCount: 1, lastUsedAt: now - days * DAY }, now)).toBe(true)
+    expect(isStaleUsage({ usageCount: 2, lastUsedAt: now - (days - 1) * DAY }, now)).toBe(false)
+  })
+
+  it("从未使用或没有使用次数的技巧不算久未使用", () => {
+    expect(isStaleUsage({ usageCount: 0, lastUsedAt: at(10, 1) }, now)).toBe(false)
+    expect(isStaleUsage({ usageCount: 0 }, now)).toBe(false)
+  })
+
+  it("有使用次数但缺少最近使用时间时按久未使用处理", () => {
+    expect(isStaleUsage({ usageCount: 2, lastUsedAt: null }, now)).toBe(true)
+  })
+
+  it("忽略空值与异常输入", () => {
+    expect(isStaleUsage(null, now)).toBe(false)
+    expect(isStaleUsage(undefined, now)).toBe(false)
   })
 })
 

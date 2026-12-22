@@ -3,6 +3,10 @@ import { formatDate, formatMonthDay } from "./format"
 // 每条技巧最多保留的使用时间点，避免 localStorage 无限增长
 export const USAGE_LOG_LIMIT = 60
 
+// 超过该天数没有使用记录的技巧视为“久未使用”
+export const STALE_USAGE_DAYS = 30
+const DAY_MS = 86400000
+
 function dayKey(ts) {
   const d = new Date(ts)
   return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate()
@@ -27,6 +31,15 @@ export function sanitizeUsageLog(log) {
     .filter((ts) => typeof ts === "number" && Number.isFinite(ts) && ts > 0)
     .sort((a, b) => a - b)
     .slice(-USAGE_LOG_LIMIT)
+}
+
+// 用过但超过阈值天数没再使用的技巧；从未使用的技巧由“未用过”筛选负责
+export function isStaleUsage(tip, now = Date.now(), days = STALE_USAGE_DAYS) {
+  if (!tip || (tip.usageCount || 0) <= 0) return false
+  const last = typeof tip.lastUsedAt === "number" && tip.lastUsedAt > 0 ? tip.lastUsedAt : null
+  // 有使用次数却缺少最近使用时间时无法判断新鲜度，按久未使用处理
+  if (last === null) return true
+  return now - last >= days * DAY_MS
 }
 
 // 优先使用完整的使用时间点；旧数据只有 lastUsedAt 时按一次使用计入

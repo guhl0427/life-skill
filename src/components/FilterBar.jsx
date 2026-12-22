@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useApp } from "../context/useApp"
+import { STALE_USAGE_DAYS } from "../utils/usageActivity"
 import Select from "./Select"
 
 const CAT_PREVIEW = 10
@@ -26,6 +27,9 @@ export default function FilterBar({
   onPinnedChange,
   neverUsed,
   onNeverUsedChange,
+  stale,
+  onStaleChange,
+  staleCount = 0,
   inProgress,
   onInProgressChange,
   inProgressCount = 0,
@@ -51,7 +55,7 @@ export default function FilterBar({
   const barRef = useRef(null)
   const tagButtonRef = useRef(null)
   const tagPanelRef = useRef(null)
-  const isAll = !activeCat && !activeStarred && !pinned && !neverUsed && !inProgress && activeTags.length === 0 && !untagged && !uncategorized && !search
+  const isAll = !activeCat && !activeStarred && !pinned && !neverUsed && !stale && !inProgress && activeTags.length === 0 && !untagged && !uncategorized && !search
 
   // 吸顶状态：吸附到顶部时切换为单行 + 横向滚动，并显示磨砂底框
   useLayoutEffect(() => {
@@ -197,6 +201,18 @@ export default function FilterBar({
             title="只看还没有记录过使用的技巧"
           >
             🌱 未用过
+          </button>
+          <button
+            type="button"
+            className={`${chipBase} ${stale ? chipActive : chipIdle}`}
+            onClick={() => onStaleChange?.()}
+            aria-pressed={!!stale}
+            title={`只看用过但超过 ${STALE_USAGE_DAYS} 天没再使用的技巧`}
+          >
+            ⏰ 久未使用
+            {staleCount > 0 && (
+              <span className="ml-0.5 text-[11px] tabular-nums opacity-60">{staleCount}</span>
+            )}
           </button>
           <button
             type="button"
