@@ -11,6 +11,7 @@ import {
   saveSnapshot,
   SNAPSHOT_KEY,
 } from "./backup"
+import { USAGE_LOG_LIMIT } from "./usageActivity"
 
 beforeEach(() => {
   localStorage.clear()
@@ -73,6 +74,77 @@ describe("parseBackup", () => {
     expect(() =>
       parseBackup(JSON.stringify({ tips: [], categories: [], tags: [] }))
     ).toThrow("没有可导入的数据")
+  })
+})
+
+describe("parseBackup 使用时间线", () => {
+  const rawWithTip = (tip) =>
+    JSON.stringify({ tips: [{ id: "tip-1", title: "标题", ...tip }], categories: [], tags: [] })
+
+  it("保留合法的使用时间点，过滤非法值并按时间升序排列", () => {
+    const result = parseBackup(
+      rawWithTip({
+        usageCount: 2,
+        lastUsedAt: 2000,
+        usageLog: [2000, "1000", null, -5, 0, 1000],
+      })
+    )
+
+    expect(result.tips[0].usageLog).toEqual([1000, 2000])
+    expect(result.tips[0].usageCount).toBe(2)
+    expect(result.tips[0].lastUsedAt).toBe(2000)
+  })
+
+  it("缺少使用次数与最近使用时间时按时间线补齐", () => {
+    const result = parseBackup(rawWithTip({ usageLog: [3000, 1000, 2000] }))
+
+    expect(result.tips[0].usageCount).toBe(3)
+    expect(result.tips[0].lastUsedAt).toBe(3000)
+  })
+
+  it("旧备份没有使用时间线时保留原有计数", () => {
+    const result = parseBackup(rawWithTip({ usageCount: 4, lastUsedAt: 5000 }))
+
+    expect(result.tips[0].usageLog).toEqual([])
+    expect(result.tips[0].usageCount).toBe(4)
+    expect(result.tips[0].lastUsedAt).toBe(5000)
+  })
+
+  it("超长使用时间线只保留最近的记录", () => {
+    const log = Array.from({ length: USAGE_LOG_LIMIT + 3 }, (_, index) => index + 1)
+    const result = parseBackup(rawWithTip({ usageLog: log }))
+
+    expect(result.tips[0].usageLog).toHaveLength(USAGE_LOG_LIMIT)
+    expect(result.tips[0].usageLog[0]).toBe(4)
+    expect(result.tips[0].usageLog[result.tips[0].usageLog.length - 1]).toBe(log[log.length - 1])
+  })
+
+  it("导出后再解析可完整还原使用时间线", () => {
+    const backup = buildBackup({
+      tips: [
+        {
+          id: "tip-1",
+          title: "标题",
+          content: "",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 2,
+          lastUsedAt: 2000,
+          usageLog: [1000, 2000],
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+      categories: [],
+      tags: [],
+    })
+
+    const result = parseBackup(JSON.stringify(backup))
+
+    expect(result.tips[0].usageLog).toEqual([1000, 2000])
+    expect(result.tips[0].usageCount).toBe(2)
+    expect(result.tips[0].lastUsedAt).toBe(2000)
   })
 })
 

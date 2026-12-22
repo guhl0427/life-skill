@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { render, screen, fireEvent, within } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { AppProvider } from "../context/AppContext"
 import Settings from "./Settings"
@@ -34,6 +34,49 @@ describe("Settings 数据备份", () => {
     expect(Array.isArray(payload.tips)).toBe(true)
 
     expect(await screen.findByRole("status")).toHaveTextContent(/已导出 \d+ 条技巧/)
+  })
+
+  it("导出后再覆盖导入会保留使用记录时间线", async () => {
+    const usageLog = [1700000000000, 1700000100000, 1700000200000]
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "tip-used",
+          title: "用过的技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: [],
+          starred: false,
+          usageCount: 3,
+          lastUsedAt: usageLog[2],
+          usageLog,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+    const { container } = renderSettings()
+
+    fireEvent.click(screen.getByRole("button", { name: "导出备份" }))
+    await screen.findByRole("status")
+    const payload = JSON.parse(await URL.createObjectURL.mock.calls[0][0].text())
+
+    const file = new File([JSON.stringify(payload)], "lifeskill.json", {
+      type: "application/json",
+    })
+    fireEvent.change(container.querySelector('input[accept="application/json,.json"]'), {
+      target: { files: [file] },
+    })
+    const dialog = await screen.findByRole("dialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: "覆盖并导入" }))
+
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("ls_tips"))
+      expect(stored[0].usageLog).toEqual(usageLog)
+      expect(stored[0].usageCount).toBe(3)
+      expect(stored[0].lastUsedAt).toBe(usageLog[2])
+    })
   })
 
   it("导出备份包含步骤清单进度", async () => {

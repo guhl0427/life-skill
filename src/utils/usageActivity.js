@@ -20,6 +20,15 @@ export function appendUsageLog(log, ts) {
   return [...list, ts].slice(-USAGE_LOG_LIMIT)
 }
 
+// 清洗外部导入的使用时间点：过滤非法值并按时间升序，超出上限时保留最近的记录
+export function sanitizeUsageLog(log) {
+  if (!Array.isArray(log)) return []
+  return log
+    .filter((ts) => typeof ts === "number" && Number.isFinite(ts) && ts > 0)
+    .sort((a, b) => a - b)
+    .slice(-USAGE_LOG_LIMIT)
+}
+
 // 优先使用完整的使用时间点；旧数据只有 lastUsedAt 时按一次使用计入
 function usageTimestamps(tip) {
   if (Array.isArray(tip.usageLog) && tip.usageLog.length > 0) {

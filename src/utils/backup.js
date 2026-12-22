@@ -1,4 +1,5 @@
 import { sanitizeIndices } from "./stepProgress"
+import { sanitizeUsageLog } from "./usageActivity"
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 const asString = (v) => (typeof v === "string" ? v : "")
@@ -134,30 +135,37 @@ export function parseBackup(raw) {
 
   const tips = data.tips
     .filter((t) => isObject(t) && asString(t.id) && asString(t.title))
-    .map((t) => ({
-      id: t.id,
-      title: t.title,
-      content: asString(t.content),
-      categoryId: categoryIds.has(t.categoryId) ? t.categoryId : null,
-      tagIds: Array.isArray(t.tagIds) ? t.tagIds.filter((id) => tagIds.has(id)) : [],
-      steps: Array.isArray(t.steps)
-        ? t.steps.filter((s) => typeof s === "string" && s.trim()).map((s) => s.trim())
-        : [],
-      materials: Array.isArray(t.materials)
-        ? t.materials.filter((m) => typeof m === "string" && m.trim()).map((m) => m.trim())
-        : [],
-      scenario: asString(t.scenario),
-      duration: asString(t.duration),
-      difficulty: ["简单", "适中", "较难"].includes(t.difficulty) ? t.difficulty : "",
-      notes: asString(t.notes),
-      starred: Boolean(t.starred),
-      pinned: Boolean(t.pinned),
-      usageCount: Number.isFinite(t.usageCount) ? t.usageCount : 0,
-      lastUsedAt: Number.isFinite(t.lastUsedAt) ? t.lastUsedAt : null,
-      deletedAt: Number.isFinite(t.deletedAt) ? t.deletedAt : null,
-      createdAt: Number.isFinite(t.createdAt) ? t.createdAt : now,
-      updatedAt: Number.isFinite(t.updatedAt) ? t.updatedAt : now,
-    }))
+    .map((t) => {
+      const usageLog = sanitizeUsageLog(t.usageLog)
+      const latestUsage = usageLog.length > 0 ? usageLog[usageLog.length - 1] : null
+      return {
+        id: t.id,
+        title: t.title,
+        content: asString(t.content),
+        categoryId: categoryIds.has(t.categoryId) ? t.categoryId : null,
+        tagIds: Array.isArray(t.tagIds) ? t.tagIds.filter((id) => tagIds.has(id)) : [],
+        steps: Array.isArray(t.steps)
+          ? t.steps.filter((s) => typeof s === "string" && s.trim()).map((s) => s.trim())
+          : [],
+        materials: Array.isArray(t.materials)
+          ? t.materials.filter((m) => typeof m === "string" && m.trim()).map((m) => m.trim())
+          : [],
+        scenario: asString(t.scenario),
+        duration: asString(t.duration),
+        difficulty: ["简单", "适中", "较难"].includes(t.difficulty) ? t.difficulty : "",
+        notes: asString(t.notes),
+        starred: Boolean(t.starred),
+        pinned: Boolean(t.pinned),
+        usageCount: Number.isFinite(t.usageCount) ? t.usageCount : usageLog.length,
+        lastUsedAt: Number.isFinite(t.lastUsedAt)
+          ? t.lastUsedAt
+          : latestUsage,
+        usageLog,
+        deletedAt: Number.isFinite(t.deletedAt) ? t.deletedAt : null,
+        createdAt: Number.isFinite(t.createdAt) ? t.createdAt : now,
+        updatedAt: Number.isFinite(t.updatedAt) ? t.updatedAt : now,
+      }
+    })
 
   if (tips.length === 0 && categories.length === 0 && tags.length === 0) {
     throw new Error("备份文件里没有可导入的数据")
