@@ -189,6 +189,35 @@ describe("AppProvider", () => {
     expect(api.tips).toHaveLength(before)
   })
 
+  it("批量更新只修改指定技巧并支持按条计算补丁", () => {
+    renderApp()
+    const source = api.tips.find((t) => t.id === "tip-1")
+    const untouched = api.tips.find((t) => t.id === "tip-4")
+
+    act(() => {
+      api.updateTips(["tip-1", "tip-4", "not-exist"], (tip) =>
+        tip.id === "tip-1" ? { categoryId: "cat-9" } : null
+      )
+    })
+
+    const updated = api.tips.find((t) => t.id === "tip-1")
+    expect(updated.categoryId).toBe("cat-9")
+    expect(updated.updatedAt).toBeGreaterThanOrEqual(source.updatedAt)
+    // 补丁返回空值时保持原样
+    expect(api.tips.find((t) => t.id === "tip-4")).toEqual(untouched)
+  })
+
+  it("批量更新可用补丁里的 updatedAt 精确恢复更新时间", () => {
+    renderApp()
+    const before = api.tips.find((t) => t.id === "tip-1")
+
+    act(() => api.updateTips(["tip-1"], { starred: !before.starred, updatedAt: 123 }))
+
+    const after = api.tips.find((t) => t.id === "tip-1")
+    expect(after.starred).toBe(!before.starred)
+    expect(after.updatedAt).toBe(123)
+  })
+
   it("新建分类与标签时返回带 id 的对象", () => {
     renderApp()
 

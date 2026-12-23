@@ -115,6 +115,21 @@ export function AppProvider({ children }) {
     )
   }, [setTips])
 
+  // 批量更新技巧：补丁里带 updatedAt 时以传入值为准，供撤销操作精确恢复原状态
+  const updateTips = useCallback((ids, update) => {
+    const idSet = new Set(ids || [])
+    if (idSet.size === 0) return
+    const now = Date.now()
+    setTips((prev) =>
+      prev.map((t) => {
+        if (!idSet.has(t.id)) return t
+        const patch = typeof update === "function" ? update(t) : update
+        if (!patch) return t
+        return { ...t, updatedAt: now, ...patch }
+      })
+    )
+  }, [setTips])
+
   const deleteTip = useCallback((id) => {
     setTips((prev) =>
       prev.map((t) => (t.id === id ? { ...t, deletedAt: Date.now() } : t))
@@ -259,7 +274,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider
       value={{
         tips, categories, tags, categoryMap, tagMap,
-        addTip, duplicateTip, updateTip, deleteTip, restoreTip, restoreAllTips, purgeTip, emptyTrash,
+        addTip, duplicateTip, updateTip, updateTips, deleteTip, restoreTip, restoreAllTips, purgeTip, emptyTrash,
         getTip, toggleStar, togglePin, markUsed, undoLastUse,
         addCategory, updateCategory, deleteCategory, mergeCategories,
         addTag, updateTag, deleteTag, mergeTags, importData,
