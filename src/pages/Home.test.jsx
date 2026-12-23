@@ -430,6 +430,134 @@ describe("Home 批量操作", () => {
   })
 })
 
+describe("Home 批量操作撤销", () => {
+  beforeEach(() => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "b1",
+          title: "技巧一",
+          content: "内容一",
+          categoryId: "cat-1",
+          tagIds: ["tag-1"],
+          starred: false,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+        {
+          id: "b2",
+          title: "技巧二",
+          content: "内容二",
+          categoryId: null,
+          tagIds: [],
+          starred: true,
+          createdAt: 2000,
+          updatedAt: 2000,
+        },
+      ])
+    )
+  })
+
+  const selectBoth = () => {
+    fireEvent.click(screen.getByRole("button", { name: "批量选择" }))
+    fireEvent.click(screen.getByRole("button", { name: "选择 技巧一" }))
+    fireEvent.click(screen.getByRole("button", { name: "选择 技巧二" }))
+  }
+
+  const storedTips = () => JSON.parse(localStorage.getItem("ls_tips"))
+
+  it("批量设置分类后可撤销并恢复原分类与更新时间", () => {
+    renderHome()
+    selectBoth()
+
+    fireEvent.click(screen.getByLabelText("批量设置分类"))
+    fireEvent.click(screen.getByRole("option", { name: /厨房技巧/ }))
+    fireEvent.click(screen.getByRole("button", { name: "应用分类" }))
+
+    expect(storedTips().find((t) => t.id === "b1")).toMatchObject({ categoryId: "cat-3" })
+    expect(storedTips().find((t) => t.id === "b2")).toMatchObject({ categoryId: "cat-3" })
+    expect(screen.getByRole("status")).toHaveTextContent("已更新 2 条技巧的分类")
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }))
+
+    expect(storedTips().find((t) => t.id === "b1")).toMatchObject({ categoryId: "cat-1", updatedAt: 1000 })
+    expect(storedTips().find((t) => t.id === "b2")).toMatchObject({ categoryId: null, updatedAt: 2000 })
+    expect(screen.getByRole("status")).toHaveTextContent("已撤销对 2 条技巧的修改")
+    expect(screen.queryByRole("button", { name: "撤销" })).not.toBeInTheDocument()
+  })
+
+  it("批量添加标签时跳过已有标签并只统计实际变更，撤销后恢复原标签", () => {
+    renderHome()
+    selectBoth()
+
+    fireEvent.click(screen.getByLabelText("批量添加标签"))
+    fireEvent.click(screen.getByRole("option", { name: "#省钱" }))
+    fireEvent.click(screen.getByRole("button", { name: "添加标签" }))
+
+    expect(storedTips().find((t) => t.id === "b1").tagIds).toEqual(["tag-1"])
+    expect(storedTips().find((t) => t.id === "b2").tagIds).toEqual(["tag-1"])
+    expect(screen.getByRole("status")).toHaveTextContent("已为 1 条技巧添加标签")
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }))
+
+    expect(storedTips().find((t) => t.id === "b1")).toMatchObject({ tagIds: ["tag-1"], updatedAt: 1000 })
+    expect(storedTips().find((t) => t.id === "b2")).toMatchObject({ tagIds: [], updatedAt: 2000 })
+  })
+
+  it("批量收藏只处理未收藏的技巧并可撤销", () => {
+    renderHome()
+    selectBoth()
+
+    const batchStar = screen
+      .getAllByRole("button", { name: "收藏" })
+      .find((el) => !el.getAttribute("aria-label"))
+    fireEvent.click(batchStar)
+
+    expect(storedTips().find((t) => t.id === "b1").starred).toBe(true)
+    expect(storedTips().find((t) => t.id === "b2").starred).toBe(true)
+    expect(screen.getByRole("status")).toHaveTextContent("已收藏 1 条技巧")
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }))
+
+    expect(storedTips().find((t) => t.id === "b1")).toMatchObject({ starred: false, updatedAt: 1000 })
+    expect(storedTips().find((t) => t.id === "b2")).toMatchObject({ starred: true, updatedAt: 2000 })
+  })
+
+  it("批量删除后撤销可恢复全部技巧", () => {
+    renderHome()
+    selectBoth()
+
+    fireEvent.click(screen.getByRole("button", { name: "批量删除" }))
+    fireEvent.click(screen.getByRole("button", { name: "确认删除" }))
+
+    expect(screen.queryByText("技巧一")).not.toBeInTheDocument()
+    expect(screen.queryByText("技巧二")).not.toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent("已将 2 条技巧移入回收站")
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }))
+
+    expect(within(cardGrid()).getByText("技巧一")).toBeInTheDocument()
+    expect(within(cardGrid()).getByText("技巧二")).toBeInTheDocument()
+    expect(storedTips().every((t) => !t.deletedAt)).toBe(true)
+    expect(screen.getByRole("status")).toHaveTextContent("已恢复 2 条技巧")
+  })
+
+  it("所选技巧的分类没有变化时给出提示且不进入撤销流程", () => {
+    renderHome()
+    fireEvent.click(screen.getByRole("button", { name: "批量选择" }))
+    fireEvent.click(screen.getByRole("button", { name: "选择 技巧二" }))
+
+    fireEvent.click(screen.getByLabelText("批量设置分类"))
+    fireEvent.click(screen.getByRole("option", { name: "未分类" }))
+    fireEvent.click(screen.getByRole("button", { name: "应用分类" }))
+
+    expect(screen.getByRole("status")).toHaveTextContent("选中的技巧分类没有变化")
+    expect(screen.queryByRole("button", { name: "撤销" })).not.toBeInTheDocument()
+    expect(storedTips().find((t) => t.id === "b2").updatedAt).toBe(2000)
+  })
+})
+
 describe("Home 数据健康筛选", () => {
   beforeEach(() => {
     localStorage.setItem(

@@ -30,7 +30,7 @@ function resolveSort(sortParam, query) {
 export default function Home() {
   const {
     tips, categories, tags, categoryMap, tagMap,
-    deleteTip, updateTip, restoreTip, markUsed, undoLastUse,
+    deleteTip, updateTips, restoreTip, markUsed, undoLastUse,
   } = useApp()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -75,12 +75,29 @@ export default function Home() {
     if (undoAction.type === "use") {
       undoLastUse(undoAction.id)
       setNotice("已撤销使用记录")
+    } else if (undoAction.type === "batch") {
+      const patchById = new Map(undoAction.changes.map((item) => [item.id, item.patch]))
+      updateTips([...patchById.keys()], (tip) => patchById.get(tip.id))
+      setNotice(`已撤销对 ${undoAction.changes.length} 条技巧的修改`)
+    } else if (undoAction.type === "batchDelete") {
+      undoAction.ids.forEach((id) => restoreTip(id))
+      setNotice(`已恢复 ${undoAction.ids.length} 条技巧`)
     } else {
       restoreTip(undoAction.id)
       setNotice("已恢复技巧")
     }
     setUndoAction(null)
   }
+
+  // 记录批量修改前的字段与更新时间，撤销时逐条还原
+  const snapshotChanges = (targets, pickPatch) =>
+    targets.map((tip) => ({
+      id: tip.id,
+      patch: {
+        ...pickPatch(tip),
+        updatedAt: tip.updatedAt ?? tip.createdAt ?? Date.now(),
+      },
+    }))
 
   // 在首页直接记录一次使用，并保留撤销入口
   const handleQuickUse = (tip) => {
@@ -292,35 +309,64 @@ export default function Home() {
     setSelectedIds(allSelected ? [] : visibleIds)
   }
 
+  const selectedTips = () =>
+    selectedIds
+      .map((id) => tips.find((t) => t.id === id))
+      .filter(Boolean)
+
   const handleBatchCategory = () => {
     if (!batchCat || selectedIds.length === 0) return
     const categoryId = batchCat === "__none__" ? null : batchCat
-    selectedIds.forEach((id) => updateTip(id, { categoryId }))
-    setNotice(`已更新 ${selectedIds.length} 条技巧的分类`)
+    const targets = selectedTips().filter((tip) => (tip.categoryId ?? null) !== categoryId)
+    if (targets.length === 0) {
+      setUndoAction(null)
+      setNotice("选中的技巧分类没有变化")
+      return
+    }
+    const changes = snapshotChanges(targets, (tip) => ({ categoryId: tip.categoryId ?? null }))
+    updateTips(targets.map((tip) => tip.id), { categoryId })
+    setUndoAction({ type: "batch", changes })
+    setNotice(`已更新 ${targets.length} 条技巧的分类`)
     exitSelectMode()
   }
 
   const handleBatchTag = () => {
     if (!batchTag || selectedIds.length === 0) return
-    selectedIds.forEach((id) => {
-      const tip = tips.find((t) => t.id === id)
-      if (!tip || (tip.tagIds || []).includes(batchTag)) return
-      updateTip(id, { tagIds: [...(tip.tagIds || []), batchTag] })
-    })
-    setNotice(`已为 ${selectedIds.length} 条技巧添加标签`)
+    const targets = selectedTips().filter((tip) => !(tip.tagIds || []).includes(batchTag))
+    if (targets.length === 0) {
+      setUndoAction(null)
+      setNotice("选中的技巧都已添加过该标签")
+      return
+    }
+    const changes = snapshotChanges(targets, (tip) => ({ tagIds: [...(tip.tagIds || [])] }))
+    updateTips(targets.map((tip) => tip.id), (tip) => ({
+      tagIds: [...(tip.tagIds || []), batchTag],
+    }))
+    setUndoAction({ type: "batch", changes })
+    setNotice(`已为 ${targets.length} 条技巧添加标签`)
     exitSelectMode()
   }
 
   const handleBatchStar = (starred) => {
     if (selectedIds.length === 0) return
-    selectedIds.forEach((id) => updateTip(id, { starred }))
-    setNotice(`已${starred ? "收藏" : "取消收藏"} ${selectedIds.length} 条技巧`)
+    const targets = selectedTips().filter((tip) => Boolean(tip.starred) !== starred)
+    if (targets.length === 0) {
+      setUndoAction(null)
+      setNotice(starred ? "选中的技巧都已收藏" : "选中的技巧都未收藏")
+      return
+    }
+    const changes = snapshotChanges(targets, (tip) => ({ starred: Boolean(tip.starred) }))
+    updateTips(targets.map((tip) => tip.id), { starred })
+    setUndoAction({ type: "batch", changes })
+    setNotice(`已${starred ? "收藏" : "取消收藏"} ${targets.length} 条技巧`)
     exitSelectMode()
   }
 
   const handleBatchDelete = () => {
-    selectedIds.forEach((id) => deleteTip(id))
-    setNotice(`已将 ${selectedIds.length} 条技巧移入回收站`)
+    const ids = [...selectedIds]
+    ids.forEach((id) => deleteTip(id))
+    setUndoAction({ type: "batchDelete", ids })
+    setNotice(`已将 ${ids.length} 条技巧移入回收站`)
     setConfirmBatchDelete(false)
     exitSelectMode()
   }
@@ -337,6 +383,7 @@ export default function Home() {
   const handleExportMarkdown = () => {
     if (filtered.length === 0) return
     downloadTipsMarkdown(filtered, categoryMap, tagMap)
+    setUndoAction(null)
     setNotice(`已导出 ${filtered.length} 条技巧为 Markdown`)
   }
 
