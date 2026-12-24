@@ -491,7 +491,7 @@ describe("Home 批量操作撤销", () => {
     renderHome()
     selectBoth()
 
-    fireEvent.click(screen.getByLabelText("批量添加标签"))
+    fireEvent.click(screen.getByLabelText("批量选择标签"))
     fireEvent.click(screen.getByRole("option", { name: "#省钱" }))
     fireEvent.click(screen.getByRole("button", { name: "添加标签" }))
 
@@ -503,6 +503,77 @@ describe("Home 批量操作撤销", () => {
 
     expect(storedTips().find((t) => t.id === "b1")).toMatchObject({ tagIds: ["tag-1"], updatedAt: 1000 })
     expect(storedTips().find((t) => t.id === "b2")).toMatchObject({ tagIds: [], updatedAt: 2000 })
+  })
+
+  it("批量移除标签时跳过不含该标签的技巧并保留其余标签，撤销后恢复原标签", () => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "r1",
+          title: "双标签技巧",
+          content: "内容",
+          categoryId: null,
+          tagIds: ["tag-1", "tag-6"],
+          starred: false,
+          createdAt: 1000,
+          updatedAt: 1100,
+        },
+        {
+          id: "r2",
+          title: "不含省钱标签",
+          content: "内容",
+          categoryId: null,
+          tagIds: ["tag-6"],
+          starred: false,
+          createdAt: 2000,
+          updatedAt: 2100,
+        },
+      ])
+    )
+    renderHome()
+    fireEvent.click(screen.getByRole("button", { name: "批量选择" }))
+    fireEvent.click(screen.getByRole("button", { name: "选择 双标签技巧" }))
+    fireEvent.click(screen.getByRole("button", { name: "选择 不含省钱标签" }))
+
+    fireEvent.click(screen.getByLabelText("批量选择标签"))
+    fireEvent.click(screen.getByRole("option", { name: "#省钱" }))
+    fireEvent.click(screen.getByRole("button", { name: "移除标签" }))
+
+    expect(storedTips().find((t) => t.id === "r1").tagIds).toEqual(["tag-6"])
+    expect(storedTips().find((t) => t.id === "r2")).toMatchObject({ tagIds: ["tag-6"], updatedAt: 2100 })
+    expect(screen.getByRole("status")).toHaveTextContent("已为 1 条技巧移除标签")
+    expect(screen.queryByRole("button", { name: "移除标签" })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }))
+
+    expect(storedTips().find((t) => t.id === "r1")).toMatchObject({
+      tagIds: ["tag-1", "tag-6"],
+      updatedAt: 1100,
+    })
+    expect(storedTips().find((t) => t.id === "r2")).toMatchObject({
+      tagIds: ["tag-6"],
+      updatedAt: 2100,
+    })
+    expect(screen.getByRole("status")).toHaveTextContent("已撤销对 1 条技巧的修改")
+  })
+
+  it("所选技巧都不含目标标签时给出提示且不改动数据", () => {
+    renderHome()
+    fireEvent.click(screen.getByRole("button", { name: "批量选择" }))
+    fireEvent.click(screen.getByRole("button", { name: "选择 技巧二" }))
+
+    fireEvent.click(screen.getByLabelText("批量选择标签"))
+    fireEvent.click(screen.getByRole("option", { name: "#省钱" }))
+
+    const removeButton = screen.getByRole("button", { name: "移除标签" })
+    expect(removeButton).toBeEnabled()
+    fireEvent.click(removeButton)
+
+    expect(screen.getByRole("status")).toHaveTextContent("选中的技巧都没有该标签")
+    expect(screen.queryByRole("button", { name: "撤销" })).not.toBeInTheDocument()
+    expect(storedTips().find((t) => t.id === "b2")).toMatchObject({ tagIds: [], updatedAt: 2000 })
+    expect(screen.getByText("已选 1 条")).toBeInTheDocument()
   })
 
   it("批量收藏只处理未收藏的技巧并可撤销", () => {
