@@ -347,6 +347,23 @@ export default function Home() {
     exitSelectMode()
   }
 
+  const handleBatchRemoveTag = () => {
+    if (!batchTag || selectedIds.length === 0) return
+    const targets = selectedTips().filter((tip) => (tip.tagIds || []).includes(batchTag))
+    if (targets.length === 0) {
+      setUndoAction(null)
+      setNotice("选中的技巧都没有该标签")
+      return
+    }
+    const changes = snapshotChanges(targets, (tip) => ({ tagIds: [...(tip.tagIds || [])] }))
+    updateTips(targets.map((tip) => tip.id), (tip) => ({
+      tagIds: (tip.tagIds || []).filter((id) => id !== batchTag),
+    }))
+    setUndoAction({ type: "batch", changes })
+    setNotice(`已为 ${targets.length} 条技巧移除标签`)
+    exitSelectMode()
+  }
+
   const handleBatchStar = (starred) => {
     if (selectedIds.length === 0) return
     const targets = selectedTips().filter((tip) => Boolean(tip.starred) !== starred)
@@ -589,7 +606,7 @@ export default function Home() {
             应用分类
           </button>
           <Select
-            ariaLabel="批量添加标签"
+            ariaLabel="批量选择标签"
             triggerClassName={batchSelectTrigger}
             value={batchTag}
             onChange={setBatchTag}
@@ -605,6 +622,14 @@ export default function Home() {
             onClick={handleBatchTag}
           >
             添加标签
+          </button>
+          <button
+            type="button"
+            className={`${btnOutline} ${btnSm}`}
+            disabled={!batchTag || selectedIds.length === 0}
+            onClick={handleBatchRemoveTag}
+          >
+            移除标签
           </button>
           <button
             type="button"
