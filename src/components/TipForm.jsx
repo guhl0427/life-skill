@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useApp } from "../context/useApp"
 import { btnPrimary, btnOutline, btnSm, field, label } from "./ui"
 import Select from "./Select"
@@ -7,6 +7,20 @@ const quickAction =
   "mb-1.5 shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-medium text-primary transition-colors duration-200 hover:bg-primary-light"
 
 const DRAFT_PREFIX = "ls_draft:"
+const STEP_MAX_LENGTH = 200
+const LIST_PREFIX_PATTERN = /^\s*(?:\d{1,3}[.、)）]|[-*+•·])\s*/
+
+const stepActionBtn =
+  "flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-sm text-ink-faint transition-colors hover:bg-primary-light hover:text-primary disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-faint"
+
+// 把多行粘贴文本拆成独立步骤，去掉每行开头的序号或项目符号并忽略空行
+function splitPastedSteps(text) {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(LIST_PREFIX_PATTERN, "").trim())
+    .filter(Boolean)
+}
 const emptyDraft = {
   title: "",
   content: "",
@@ -118,6 +132,8 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
   const [newCatName, setNewCatName] = useState("")
   const [showNewTag, setShowNewTag] = useState(false)
   const [newTagName, setNewTagName] = useState("")
+  const stepInputRefs = useRef([])
+  const pendingStepFocus = useRef(null)
 
   // 内容有改动时自动保存草稿，离开页面后再次进入可恢复
   useEffect(() => {
@@ -131,6 +147,19 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
       // 草稿存储不可用时忽略，不影响正常编辑
     }
   }, [title, content, scenario, duration, difficulty, materials, notes, categoryId, tagIds, steps, draftKey, initial])
+
+  // 插入、调序或粘贴拆分后在渲染完成时把焦点落到目标步骤
+  useEffect(() => {
+    const target = pendingStepFocus.current
+    if (!target) return
+    pendingStepFocus.current = null
+    const input = stepInputRefs.current[target.index]
+    if (!input) return
+    input.focus()
+    if (typeof target.caret === "number") {
+      input.setSelectionRange(target.caret, target.caret)
+    }
+  }, [steps])
 
   const clearDraft = () => {
     try {
@@ -199,6 +228,79 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
 
   const removeStep = (index) => {
     setSteps((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const moveStep = (index, delta, caret = null) => {
+    const target = index + delta
+    if (target < 0 || target >= steps.length) return
+    pendingStepFocus.current = { index: target, caret }
+    setSteps((prev) => {
+      if (target < 0 || target >= prev.length) return prev
+      const next = [...prev]
+      const [moved] = next.splice(index, 1)
+      next.splice(target, 0, moved)
+      return next
+    })
+  }
+
+  const handleStepKeyDown = (e, index) => {
+    if (e.key === "Enter") {
+      // 中文输入法选字阶段的回车不触发新增步骤
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      e.preventDefault()
+      pendingStepFocus.current = { index: index + 1, caret: 0 }
+      setSteps((prev) => [...prev.slice(0, index + 1), "", ...prev.slice(index + 1)])
+      return
+    }
+    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault()
+      moveStep(
+        index,
+        e.key === "ArrowUp" ? -1 : 1,
+        typeof e.currentTarget.selectionStart === "number" ? e.currentTarget.selectionStart : null
+      )
+    }
+  }
+
+  const handleStepPaste = (e, index) => {
+    const text = e.clipboardData?.getData("text/plain") ?? ""
+    if (!text.includes("\n")) return
+    const lines = splitPastedSteps(text)
+    e.preventDefault()
+    if (lines.length === 0) return
+
+    const value = steps[index] ?? ""
+    const input = e.currentTarget
+    const start = input.selectionStart ?? value.length
+    const end = input.selectionEnd ?? value.length
+    const head = value.slice(0, start)
+    const tail = value.slice(end)
+    const items = lines.map((line) => line.slice(0, STEP_MAX_LENGTH))
+
+    let insertedRows
+    let focusIndex
+    let caret
+    // 整行复制得到的单行文本带换行符，粘贴到非空步骤时应独立成新行而非拼在末尾
+    const wholeLineCopy = items.length === 1 && (head !== "" || tail !== "")
+    if (wholeLineCopy) {
+      insertedRows = [...(head !== "" ? [head] : []), items[0], ...(tail !== "" ? [tail] : [])]
+      focusIndex = index + (head !== "" ? 1 : 0)
+      caret = items[0].length
+    } else if (items.length === 1) {
+      insertedRows = [(head + items[0] + tail).slice(0, STEP_MAX_LENGTH)]
+      focusIndex = index
+      caret = Math.min(insertedRows[0].length, (head + items[0]).length)
+    } else {
+      const first = (head + items[0]).slice(0, STEP_MAX_LENGTH)
+      const lastLine = items[items.length - 1]
+      const last = (lastLine + tail).slice(0, STEP_MAX_LENGTH)
+      insertedRows = [first, ...items.slice(1, -1), last]
+      focusIndex = index + insertedRows.length - 1
+      caret = Math.min(last.length, lastLine.length)
+    }
+
+    pendingStepFocus.current = { index: focusIndex, caret }
+    setSteps((prev) => [...prev.slice(0, index), ...insertedRows, ...prev.slice(index + 1)])
   }
 
   const updateMaterial = (index, value) => {
@@ -380,37 +482,67 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
           </button>
         </div>
         {steps.length > 0 && (
-          <div className="flex flex-col gap-2">
-            {steps.map((step, index) => (
-              <div key={index} className="flex items-start gap-2">
-                <span className="flex h-8 w-6 shrink-0 items-center justify-center font-hand text-base font-semibold text-primary">
-                  {index + 1}.
-                </span>
-                <div className="min-w-0 flex-1">
-                  <input
-                    className={`${field} py-1.5 text-sm`}
-                    aria-label={`步骤 ${index + 1}`}
-                    maxLength={200}
-                    value={step}
-                    onChange={(e) => updateStep(index, e.target.value)}
-                  />
-                  {step.length >= 180 && (
-                    <span className="mt-1 block text-right text-[11px] tabular-nums text-ink-faint">
-                      {step.length}/200
-                    </span>
-                  )}
+          <>
+            <div className="flex flex-col gap-2">
+              {steps.map((step, index) => (
+                <div key={index} className="flex items-start gap-1.5">
+                  <span className="flex h-8 w-6 shrink-0 items-center justify-center font-hand text-base font-semibold text-primary">
+                    {index + 1}.
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <input
+                      ref={(el) => { stepInputRefs.current[index] = el }}
+                      className={`${field} py-1.5 text-sm`}
+                      aria-label={`步骤 ${index + 1}`}
+                      maxLength={STEP_MAX_LENGTH}
+                      value={step}
+                      onChange={(e) => updateStep(index, e.target.value)}
+                      onKeyDown={(e) => handleStepKeyDown(e, index)}
+                      onPaste={(e) => handleStepPaste(e, index)}
+                    />
+                    {step.length >= 180 && (
+                      <span className="mt-1 block text-right text-[11px] tabular-nums text-ink-faint">
+                        {step.length}/200
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      className={stepActionBtn}
+                      aria-label={`上移步骤 ${index + 1}`}
+                      title="上移步骤（Alt + ↑）"
+                      disabled={index === 0}
+                      onClick={() => moveStep(index, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className={stepActionBtn}
+                      aria-label={`下移步骤 ${index + 1}`}
+                      title="下移步骤（Alt + ↓）"
+                      disabled={index === steps.length - 1}
+                      onClick={() => moveStep(index, 1)}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-accent-light hover:text-danger"
+                      aria-label={`删除步骤 ${index + 1}`}
+                      onClick={() => removeStep(index)}
+                    >
+                      ✕
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-accent-light hover:text-danger"
-                  aria-label={`删除步骤 ${index + 1}`}
-                  onClick={() => removeStep(index)}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-ink-faint">
+              按 Enter 添加下一步，直接粘贴多行文本可自动拆分步骤；也可用 Alt + ↑ / ↓ 调整顺序。
+            </p>
+          </>
         )}
       </div>
 

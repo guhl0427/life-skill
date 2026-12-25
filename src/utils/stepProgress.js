@@ -146,3 +146,112 @@ export function applyStepProgress(progress, tips) {
   persistStore(store)
   return applied
 }
+
+function normalizeStepText(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim()
+}
+
+// 计算步骤编辑前后的下标映射：先按顺序匹配相同文本，再找回被调序的步骤，最后对齐同区间原地修改的文字
+export function remapStepIndices(oldSteps, newSteps, indices) {
+  const oldList = Array.isArray(oldSteps) ? oldSteps : []
+  const newList = Array.isArray(newSteps) ? newSteps : []
+  if (!Array.isArray(indices) || newList.length === 0) return []
+
+  const oldNorm = oldList.map(normalizeStepText)
+  const newNorm = newList.map(normalizeStepText)
+  const n = oldNorm.length
+  const m = newNorm.length
+  if (n === 0) return []
+
+  // 1. 最长公共子序列：保持先后顺序的相同步骤优先配对
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0))
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] =
+        oldNorm[i] !== "" && oldNorm[i] === newNorm[j]
+          ? dp[i + 1][j + 1] + 1
+          : Math.max(dp[i + 1][j], dp[i][j + 1])
+    }
+  }
+  const mapping = new Map()
+  const usedNew = new Set()
+  let i = 0
+  let j = 0
+  while (i < n && j < m) {
+    if (oldNorm[i] !== "" && oldNorm[i] === newNorm[j]) {
+      mapping.set(i, j)
+      usedNew.add(j)
+      i++
+      j++
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      i++
+    } else {
+      j++
+    }
+  }
+
+  // 2. 剩余未配对项里按文本找回被移动（上移/下移/换位）的步骤
+  const poolByText = new Map()
+  for (let index = 0; index < m; index++) {
+    if (usedNew.has(index) || newNorm[index] === "") continue
+    const list = poolByText.get(newNorm[index]) || []
+    list.push(index)
+    poolByText.set(newNorm[index], list)
+  }
+  for (let oldIndex = 0; oldIndex < n; oldIndex++) {
+    if (mapping.has(oldIndex) || oldNorm[oldIndex] === "") continue
+    const candidates = poolByText.get(oldNorm[oldIndex])
+    while (candidates && candidates.length > 0 && usedNew.has(candidates[0])) {
+      candidates.shift()
+    }
+    if (candidates && candidates.length > 0) {
+      const newIndex = candidates.shift()
+      mapping.set(oldIndex, newIndex)
+      usedNew.add(newIndex)
+    }
+  }
+
+  // 3. 相邻锚点之间若剩余新旧项数量一致，视为原地修改了文字，按位置一一对应
+  const anchors = [...mapping.entries()].sort((a, b) => a[0] - b[0])
+  const bounds = [[-1, -1], ...anchors, [n, m]]
+  for (let b = 0; b < bounds.length - 1; b++) {
+    const [prevOld, prevNew] = bounds[b]
+    const [nextOld, nextNew] = bounds[b + 1]
+    if (nextNew <= prevNew) continue
+    const oldGap = []
+    const newGap = []
+    for (let oldIndex = prevOld + 1; oldIndex < nextOld; oldIndex++) {
+      if (!mapping.has(oldIndex)) oldGap.push(oldIndex)
+    }
+    for (let newIndex = prevNew + 1; newIndex < nextNew; newIndex++) {
+      if (!usedNew.has(newIndex)) newGap.push(newIndex)
+    }
+    if (oldGap.length > 0 && oldGap.length === newGap.length) {
+      for (let k = 0; k < oldGap.length; k++) {
+        mapping.set(oldGap[k], newGap[k])
+        usedNew.add(newGap[k])
+      }
+    }
+  }
+
+  const result = new Set()
+  for (const index of indices) {
+    if (!Number.isInteger(index) || index < 0 || index >= n) continue
+    if (mapping.has(index)) result.add(mapping.get(index))
+  }
+  return [...result].sort((a, b) => a - b)
+}
+
+// 编辑保存步骤后同步勾选进度，已删除或无法对应的步骤不再勾选
+export function remapStepProgress(tipId, oldSteps, newSteps) {
+  if (!tipId) return []
+  const oldList = Array.isArray(oldSteps) ? oldSteps : []
+  const newList = Array.isArray(newSteps) ? newSteps : []
+  const current = readStepProgress(tipId, oldList.length)
+  const next = remapStepIndices(oldList, newList, current)
+  const store = readStore()
+  if (next.length > 0) store[tipId] = next
+  else delete store[tipId]
+  persistStore(store)
+  return next
+}
