@@ -5,6 +5,8 @@ import {
   clearStepProgress,
   listPendingStepProgress,
   readStepProgress,
+  remapStepIndices,
+  remapStepProgress,
   readStepProgressMap,
   toggleStepProgress,
 } from "./stepProgress"
@@ -210,6 +212,73 @@ describe("applyStepProgress", () => {
     expect(applyStepProgress({ gone: [0] }, backupTips)).toBe(0)
     expect(applyStepProgress(null, backupTips)).toBe(0)
     expect(applyStepProgress({ "tip-a": [0] }, null)).toBe(0)
+    expect(localStorage.getItem("ls_step_progress")).toBeNull()
+  })
+})
+
+describe("remapStepIndices", () => {
+  it("相邻换位与整段移动后勾选仍跟随原步骤", () => {
+    // B 从第 2 步上移到第 1 步
+    expect(remapStepIndices(["A", "B", "C"], ["B", "A", "C"], [1])).toEqual([0])
+    // A 从第 1 步被挤到第 2 步
+    expect(remapStepIndices(["A", "B", "C"], ["B", "A", "C"], [0])).toEqual([1])
+    // C 移到最前
+    expect(remapStepIndices(["A", "B", "C"], ["C", "A", "B"], [2])).toEqual([0])
+    // 完全倒序后分别映射到新位置
+    expect(remapStepIndices(["A", "B", "C", "D"], ["D", "C", "B", "A"], [0])).toEqual([3])
+    expect(remapStepIndices(["A", "B", "C", "D"], ["D", "C", "B", "A"], [1])).toEqual([2])
+  })
+
+  it("插入与删除步骤后勾选下标自动顺延或剔除已删项", () => {
+    expect(remapStepIndices(["A", "B"], ["A", "新", "B"], [1])).toEqual([2])
+    expect(remapStepIndices(["A", "B", "C"], ["A", "C"], [2])).toEqual([1])
+    expect(remapStepIndices(["A", "B", "C"], ["B", "C"], [0, 2])).toEqual([1])
+  })
+
+  it("原地修改步骤文字时同区间一一对应，避免错位到后一步", () => {
+    const oldSteps = ["准备柠檬", "切片去籽", "温水冲泡"]
+    expect(remapStepIndices(oldSteps, ["准备柠檬", "柠檬切片后去籽", "温水冲泡"], [1])).toEqual([1])
+    // 同时删除了前一步：B' 只对应 1 个旧位置，不应串到后一步
+    expect(remapStepIndices(oldSteps, ["切片去籽改", "温水冲泡"], [2])).toEqual([1])
+  })
+
+  it("忽略首尾与多余空白差异，重复文本不会重复映射同一新下标", () => {
+    expect(remapStepIndices([" 洗  柠檬 ", "切片"], ["洗 柠檬", "切片"], [0])).toEqual([0])
+    expect(remapStepIndices(["A", "B", "A"], ["A", "A"], [2])).toEqual([1])
+  })
+
+  it("步骤被清空或参数非法时返回空数组", () => {
+    expect(remapStepIndices(["A", "B"], [], [0, 1])).toEqual([])
+    expect(remapStepIndices([], ["A"], [0])).toEqual([])
+    expect(remapStepIndices(["A"], ["A"], null)).toEqual([])
+    expect(remapStepIndices(["A"], ["A"], [-1, 0, 0, 5, "0"])).toEqual([0])
+  })
+})
+
+describe("remapStepProgress", () => {
+  it("按编辑后的步骤重写勾选进度，不影响其他技巧", () => {
+    toggleStepProgress("tip-a", 1, 3)
+    toggleStepProgress("tip-b", 0, 2)
+
+    const next = remapStepProgress("tip-a", ["A", "B", "C"], ["B", "A", "C"])
+
+    expect(next).toEqual([0])
+    expect(readStepProgress("tip-a", 3)).toEqual([0])
+    expect(readStepProgress("tip-b", 2)).toEqual([0])
+  })
+
+  it("勾选全部被移除或步骤清空时删除本地记录", () => {
+    toggleStepProgress("tip-a", 0, 2)
+    expect(remapStepProgress("tip-a", ["A", "B"], ["B"])).toEqual([])
+    expect(localStorage.getItem("ls_step_progress")).toBeNull()
+
+    toggleStepProgress("tip-a", 1, 2)
+    expect(remapStepProgress("tip-a", ["A", "B"], [])).toEqual([])
+    expect(localStorage.getItem("ls_step_progress")).toBeNull()
+  })
+
+  it("缺少 tipId 时不写入", () => {
+    expect(remapStepProgress("", ["A"], ["A"])).toEqual([])
     expect(localStorage.getItem("ls_step_progress")).toBeNull()
   })
 })

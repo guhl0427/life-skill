@@ -1,6 +1,7 @@
 import { useParams, useNavigate, Link } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import TipForm from "../components/TipForm"
+import { remapStepProgress } from "../utils/stepProgress"
 import { btnPrimary, pageTitle, pageEyebrow, pageSubtitle } from "../components/ui"
 
 function goBack(navigate, fallback) {
@@ -43,6 +44,7 @@ export default function EditTip() {
           key={tip.id}
           initial={tip}
           onSubmit={(data) => {
+            remapStepProgress(tip.id, tip.steps || [], data.steps)
             updateTip(id, data)
             goBack(navigate, "/")
           }}
