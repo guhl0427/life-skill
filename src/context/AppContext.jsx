@@ -30,6 +30,17 @@ function buildCopyTitle(title) {
   return (title || "").slice(0, TITLE_MAX_LENGTH - COPY_SUFFIX.length) + COPY_SUFFIX
 }
 
+// 撤销删除或合并时把原分类/标签插回原位置，已存在同 id 项时不重复插入
+function insertItemAt(list, item, index) {
+  if (list.some((entry) => entry.id === item.id)) return list
+  const next = [...list]
+  const position = Number.isInteger(index)
+    ? Math.min(Math.max(index, 0), next.length)
+    : next.length
+  next.splice(position, 0, item)
+  return next
+}
+
 export function AppProvider({ children }) {
   const [tips, setTips] = useLocalStorage("ls_tips", seedTips)
   const [categories, setCategories] = useLocalStorage("ls_categories", seedCategories)
@@ -221,19 +232,63 @@ export function AppProvider({ children }) {
     )
   }, [setCategories])
 
+  // 记录删除或合并前的分类与受影响技巧的归属快照，供撤销恢复
+  const buildCategorySnapshot = useCallback((sourceId) => {
+    const index = categories.findIndex((c) => c.id === sourceId)
+    if (index === -1) return null
+    return {
+      item: { ...categories[index] },
+      index,
+      changes: tips
+        .filter((t) => t.categoryId === sourceId)
+        .map((t) => ({ id: t.id, categoryId: t.categoryId, updatedAt: t.updatedAt })),
+    }
+  }, [categories, tips])
+
+  const buildTagSnapshot = useCallback((sourceId) => {
+    const index = tags.findIndex((t) => t.id === sourceId)
+    if (index === -1) return null
+    return {
+      item: { ...tags[index] },
+      index,
+      changes: tips
+        .filter((t) => (t.tagIds || []).includes(sourceId))
+        .map((t) => ({ id: t.id, tagIds: [...(t.tagIds || [])], updatedAt: t.updatedAt })),
+    }
+  }, [tags, tips])
+
   const deleteCategory = useCallback((id) => {
+    const snapshot = buildCategorySnapshot(id)
     setCategories((prev) => prev.filter((c) => c.id !== id))
     setTips((prev) => prev.map((t) => (t.categoryId === id ? { ...t, categoryId: null } : t)))
-  }, [setCategories, setTips])
+    return snapshot
+  }, [buildCategorySnapshot, setCategories, setTips])
 
   // 合并分类：把源分类下的技巧改归目标分类，源分类删除
   const mergeCategories = useCallback((sourceId, targetId) => {
-    if (!sourceId || !targetId || sourceId === targetId) return
+    if (!sourceId || !targetId || sourceId === targetId) return null
+    const snapshot = buildCategorySnapshot(sourceId)
+    if (!snapshot) return null
     setTips((prev) =>
       prev.map((t) => (t.categoryId === sourceId ? { ...t, categoryId: targetId } : t))
     )
     setCategories((prev) => prev.filter((c) => c.id !== sourceId))
-  }, [setTips, setCategories])
+    return snapshot
+  }, [buildCategorySnapshot, setTips, setCategories])
+
+  const undoCategorySnapshot = useCallback((snapshot) => {
+    if (!snapshot?.item) return
+    const changes = Array.isArray(snapshot.changes) ? snapshot.changes : []
+    const changeById = new Map(changes.map((change) => [change.id, change]))
+    setCategories((prev) => insertItemAt(prev, snapshot.item, snapshot.index))
+    setTips((prev) =>
+      prev.map((t) => {
+        const change = changeById.get(t.id)
+        if (!change) return t
+        return { ...t, categoryId: change.categoryId, updatedAt: change.updatedAt }
+      })
+    )
+  }, [setCategories, setTips])
 
   const addTag = useCallback((tag) => {
     const created = { ...tag, id: genId() }
@@ -246,13 +301,23 @@ export function AppProvider({ children }) {
   }, [setTags])
 
   const deleteTag = useCallback((id) => {
+    const snapshot = buildTagSnapshot(id)
     setTags((prev) => prev.filter((t) => t.id !== id))
-    setTips((prev) => prev.map((t) => ({ ...t, tagIds: t.tagIds.filter((tid) => tid !== id) })))
-  }, [setTags, setTips])
+    setTips((prev) =>
+      prev.map((t) =>
+        (t.tagIds || []).includes(id)
+          ? { ...t, tagIds: (t.tagIds || []).filter((tid) => tid !== id) }
+          : t
+      )
+    )
+    return snapshot
+  }, [buildTagSnapshot, setTags, setTips])
 
   // 合并标签：把源标签替换为目标标签，已存在目标标签时不重复添加
   const mergeTags = useCallback((sourceId, targetId) => {
-    if (!sourceId || !targetId || sourceId === targetId) return
+    if (!sourceId || !targetId || sourceId === targetId) return null
+    const snapshot = buildTagSnapshot(sourceId)
+    if (!snapshot) return null
     setTips((prev) =>
       prev.map((t) => {
         const tagIds = t.tagIds || []
@@ -262,6 +327,21 @@ export function AppProvider({ children }) {
       })
     )
     setTags((prev) => prev.filter((t) => t.id !== sourceId))
+    return snapshot
+  }, [buildTagSnapshot, setTags, setTips])
+
+  const undoTagSnapshot = useCallback((snapshot) => {
+    if (!snapshot?.item) return
+    const changes = Array.isArray(snapshot.changes) ? snapshot.changes : []
+    const changeById = new Map(changes.map((change) => [change.id, change]))
+    setTags((prev) => insertItemAt(prev, snapshot.item, snapshot.index))
+    setTips((prev) =>
+      prev.map((t) => {
+        const change = changeById.get(t.id)
+        if (!change) return t
+        return { ...t, tagIds: [...change.tagIds], updatedAt: change.updatedAt }
+      })
+    )
   }, [setTags, setTips])
 
   const importData = useCallback(({ tips: nextTips, categories: nextCategories, tags: nextTags }) => {
@@ -276,8 +356,8 @@ export function AppProvider({ children }) {
         tips, categories, tags, categoryMap, tagMap,
         addTip, duplicateTip, updateTip, updateTips, deleteTip, restoreTip, restoreAllTips, purgeTip, emptyTrash,
         getTip, toggleStar, togglePin, markUsed, undoLastUse,
-        addCategory, updateCategory, deleteCategory, mergeCategories,
-        addTag, updateTag, deleteTag, mergeTags, importData,
+        addCategory, updateCategory, deleteCategory, mergeCategories, undoCategorySnapshot,
+        addTag, updateTag, deleteTag, mergeTags, undoTagSnapshot, importData,
       }}
     >
       {children}
