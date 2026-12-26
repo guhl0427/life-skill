@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useApp } from "../context/useApp"
 import ConfirmDialog from "../components/ConfirmDialog"
 import Select from "../components/Select"
@@ -94,7 +94,9 @@ function ColorControl({ value, onPick }) {
 }
 
 export default function Categories() {
-  const { categories, tips, addCategory, updateCategory, deleteCategory, mergeCategories } = useApp()
+  const {
+    categories, tips, addCategory, updateCategory, deleteCategory, mergeCategories, undoCategorySnapshot,
+  } = useApp()
   const [name, setName] = useState("")
   const [emoji, setEmoji] = useState("📌")
   const [color, setColor] = useState(colorOptions[0])
@@ -107,6 +109,17 @@ export default function Categories() {
   const [mergeSourceId, setMergeSourceId] = useState(null)
   const [mergeTargetId, setMergeTargetId] = useState("")
   const [notice, setNotice] = useState("")
+  const [undoSnapshot, setUndoSnapshot] = useState(null)
+
+  // 提示条保留一段时间供点击撤销，超时自动收起
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => {
+      setNotice("")
+      setUndoSnapshot(null)
+    }, 6000)
+    return () => clearTimeout(timer)
+  }, [notice, undoSnapshot])
 
   const countByCat = useMemo(() => {
     const counts = new Map()
@@ -130,6 +143,8 @@ export default function Categories() {
     addCategory({ name: trimmed, emoji: emoji.trim() || "📌", color: color.trim() || colorOptions[0] })
     setName("")
     setEmoji("📌")
+    // 新建或改名后不再提供旧撤销快照，避免恢复出同名分类
+    setUndoSnapshot(null)
   }
 
   const startEdit = (cat) => {
@@ -140,6 +155,7 @@ export default function Categories() {
     setError("")
     setMergeSourceId(null)
     setMergeTargetId("")
+    setUndoSnapshot(null)
   }
 
   const mergeSource = categories.find((cat) => cat.id === mergeSourceId) || null
@@ -154,6 +170,7 @@ export default function Categories() {
     setEditingId(null)
     setError("")
     setNotice("")
+    setUndoSnapshot(null)
   }
 
   const cancelMerge = () => {
@@ -164,9 +181,19 @@ export default function Categories() {
   const handleMerge = () => {
     const target = categories.find((cat) => cat.id === mergeTargetId)
     if (!mergeSource || !target) return
-    mergeCategories(mergeSource.id, target.id)
-    setNotice(`已将「${mergeSource.name}」合并到「${target.name}」，共迁移 ${mergeCount} 条技巧`)
+    const sourceName = mergeSource.name
+    const targetName = target.name
+    const snapshot = mergeCategories(mergeSource.id, target.id)
+    setUndoSnapshot(snapshot)
+    setNotice(`已将「${sourceName}」合并到「${targetName}」，共迁移 ${mergeCount} 条技巧`)
     cancelMerge()
+  }
+
+  const handleUndo = () => {
+    if (!undoSnapshot) return
+    undoCategorySnapshot(undoSnapshot)
+    setUndoSnapshot(null)
+    setNotice("已撤销操作，恢复原分类与技巧归属")
   }
 
   const handleUpdate = () => {
@@ -180,6 +207,7 @@ export default function Categories() {
       color: editColor.trim() || colorOptions[0],
     })
     setEditingId(null)
+    setUndoSnapshot(null)
   }
 
   return (
@@ -236,10 +264,19 @@ export default function Categories() {
         {notice && (
           <div
             role="status"
-            className="mb-4 flex items-center gap-2.5 rounded-sketch border-[1.5px] border-primary bg-primary-light px-4 py-2.5 text-sm text-ink"
+            className="mb-4 flex flex-wrap items-center gap-2.5 rounded-sketch border-[1.5px] border-primary bg-primary-light px-4 py-2.5 text-sm text-ink"
           >
             <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] text-on-primary">✓</span>
-            {notice}
+            <span>{notice}</span>
+            {undoSnapshot && (
+              <button
+                type="button"
+                className="ml-auto font-display text-primary underline decoration-dashed underline-offset-4 hover:text-primary-hover"
+                onClick={handleUndo}
+              >
+                撤销
+              </button>
+            )}
           </div>
         )}
 
@@ -249,7 +286,7 @@ export default function Categories() {
               合并分类「{mergeSource.name}」
             </div>
             <p className="mb-3.5 text-[13px] leading-relaxed text-ink-soft">
-              该分类下 {mergeCount} 条技巧（含回收站），合并后会改归目标分类，原分类将被删除，此操作不可撤销。
+              该分类下 {mergeCount} 条技巧（含回收站），合并后会改归目标分类，原分类将被删除，完成后可在提示条中撤销。
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
               <Select
@@ -346,10 +383,18 @@ export default function Categories() {
         {deleteId && (
           <ConfirmDialog
             title="删除分类"
-            message="删除后该分类下的技巧将变为未分类。确定删除吗？"
+            message="删除后该分类下的技巧将变为未分类，可在提示条中撤销。确定删除吗？"
             onConfirm={() => {
+              const target = categories.find((cat) => cat.id === deleteId)
               if (deleteId === mergeSourceId) cancelMerge()
-              deleteCategory(deleteId)
+              if (deleteId === editingId) setEditingId(null)
+              const snapshot = deleteCategory(deleteId)
+              setUndoSnapshot(snapshot)
+              setNotice(
+                target
+                  ? `已删除分类「${target.name}」，相关技巧已变为未分类`
+                  : "已删除分类"
+              )
               setDeleteId(null)
             }}
             onCancel={() => setDeleteId(null)}
