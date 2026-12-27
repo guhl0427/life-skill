@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { render, screen, fireEvent } from "@testing-library/react"
+import { render, screen, fireEvent, within } from "@testing-library/react"
 import { AppProvider } from "../context/AppContext"
 import Tags from "./Tags"
 
@@ -73,5 +73,62 @@ describe("标签合并", () => {
     renderTags()
 
     expect(screen.getByRole("button", { name: "合并标签 清洁" })).toBeDisabled()
+  })
+})
+
+describe("标签删除与合并撤销", () => {
+  const storedTags = () => JSON.parse(localStorage.getItem("ls_tags"))
+  const storedTips = () => JSON.parse(localStorage.getItem("ls_tips"))
+
+  it("合并标签后可点击撤销，恢复原标签与合并前的标签列表", () => {
+    renderTags()
+
+    fireEvent.click(screen.getByRole("button", { name: "合并标签 清洁" }))
+    fireEvent.click(screen.getByLabelText("合并目标标签"))
+    fireEvent.click(screen.getByRole("option", { name: "去污" }))
+    fireEvent.click(screen.getByRole("button", { name: "确认合并" }))
+
+    expect(storedTags().some((t) => t.id === "tag-a")).toBe(false)
+    expect(storedTips().find((t) => t.id === "t1").tagIds).toEqual(["tag-c", "tag-b"])
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }))
+
+    expect(storedTags().map((t) => t.id)).toEqual(["tag-a", "tag-b", "tag-c"])
+    expect(storedTips().find((t) => t.id === "t1").tagIds).toEqual(["tag-a", "tag-c"])
+    expect(storedTips().find((t) => t.id === "t2").tagIds).toEqual(["tag-b"])
+    expect(screen.getByRole("status")).toHaveTextContent("已撤销操作，恢复标签与技巧关联")
+    expect(screen.queryByRole("button", { name: "撤销" })).not.toBeInTheDocument()
+  })
+
+  it("删除标签后可点击撤销，恢复标签及关联关系", () => {
+    renderTags()
+
+    const row = screen.getByText("清洁").closest(".mgmt-item")
+    fireEvent.click(within(row).getByRole("button", { name: "删除" }))
+    fireEvent.click(screen.getByRole("button", { name: "确认删除" }))
+
+    expect(storedTags().some((t) => t.id === "tag-a")).toBe(false)
+    expect(storedTips().find((t) => t.id === "t1").tagIds).toEqual(["tag-c"])
+    expect(screen.getByRole("status")).toHaveTextContent("已删除标签「清洁」")
+
+    fireEvent.click(screen.getByRole("button", { name: "撤销" }))
+
+    expect(storedTags().map((t) => t.id)).toEqual(["tag-a", "tag-b", "tag-c"])
+    expect(storedTips().find((t) => t.id === "t1").tagIds).toEqual(["tag-a", "tag-c"])
+  })
+
+  it("删除后新建同名标签时清空旧撤销入口，避免产生同名标签", () => {
+    renderTags()
+
+    const row = screen.getByText("清洁").closest(".mgmt-item")
+    fireEvent.click(within(row).getByRole("button", { name: "删除" }))
+    fireEvent.click(screen.getByRole("button", { name: "确认删除" }))
+    expect(screen.getByRole("button", { name: "撤销" })).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText("新标签"), { target: { value: "清洁" } })
+    fireEvent.click(screen.getByRole("button", { name: "添加" }))
+
+    expect(screen.queryByRole("button", { name: "撤销" })).not.toBeInTheDocument()
+    expect(storedTags().filter((t) => t.name === "清洁")).toHaveLength(1)
   })
 })

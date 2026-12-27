@@ -243,4 +243,133 @@ describe("AppProvider", () => {
     expect(api.categories).toEqual([])
     expect(api.tags).toEqual([])
   })
+
+  it("删除分类后可撤销：按原位置恢复分类及所有关联技巧（含回收站）的归属与更新时间", () => {
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        { id: "t1", title: "甲", content: "", categoryId: "cat-2", tagIds: [], createdAt: 1, updatedAt: 100 },
+        { id: "t2", title: "乙", content: "", categoryId: "cat-1", tagIds: [], createdAt: 1, updatedAt: 200 },
+        { id: "t3", title: "丙", content: "", categoryId: "cat-2", tagIds: [], createdAt: 1, updatedAt: 300, deletedAt: 500 },
+      ])
+    )
+    renderApp()
+
+    let snapshot
+    act(() => { snapshot = api.deleteCategory("cat-2") })
+
+    expect(snapshot.item).toMatchObject({ id: "cat-2", name: "收纳整理" })
+    expect(snapshot.changes.map((c) => c.id)).toEqual(["t1", "t3"])
+    expect(api.categories.some((c) => c.id === "cat-2")).toBe(false)
+    expect(api.tips.find((t) => t.id === "t1").categoryId).toBeNull()
+    expect(api.tips.find((t) => t.id === "t3").categoryId).toBeNull()
+
+    act(() => api.undoCategorySnapshot(snapshot))
+
+    const catIds = api.categories.map((c) => c.id)
+    expect(catIds.indexOf("cat-2")).toBe(1)
+    expect(api.tips.find((t) => t.id === "t1")).toMatchObject({ categoryId: "cat-2", updatedAt: 100 })
+    expect(api.tips.find((t) => t.id === "t3")).toMatchObject({ categoryId: "cat-2", updatedAt: 300 })
+    expect(api.tips.find((t) => t.id === "t2")).toMatchObject({ categoryId: "cat-1", updatedAt: 200 })
+
+    // 重复撤销或同 id 已存在时不重复插入分类
+    act(() => api.undoCategorySnapshot(snapshot))
+    expect(api.categories.filter((c) => c.id === "cat-2")).toHaveLength(1)
+  })
+
+  it("删除空分类后撤销仍能恢复分类本身；分类不存在时返回 null", () => {
+    renderApp()
+    let added
+    act(() => { added = api.addCategory({ name: "空分类", emoji: "🧪", color: "#123456" }) })
+
+    let snapshot
+    act(() => { snapshot = api.deleteCategory(added.id) })
+    expect(snapshot.changes).toEqual([])
+    expect(api.categories.some((c) => c.id === added.id)).toBe(false)
+
+    act(() => api.undoCategorySnapshot(snapshot))
+    expect(api.categories.some((c) => c.id === added.id)).toBe(true)
+
+    let missing = "not-null"
+    act(() => { missing = api.deleteCategory("not-exist") })
+    expect(missing).toBeNull()
+  })
+
+  it("合并分类后可撤销：恢复原分类与技巧原归属，无效合并不产生快照", () => {
+    renderApp()
+    const before = api.tips.filter((t) => t.categoryId === "cat-2")
+    expect(before.length).toBeGreaterThan(0)
+
+    let invalid
+    act(() => { invalid = api.mergeCategories("cat-2", "cat-2") })
+    expect(invalid).toBeNull()
+
+    let snapshot
+    act(() => { snapshot = api.mergeCategories("cat-2", "cat-1") })
+    expect(api.categories.some((c) => c.id === "cat-2")).toBe(false)
+
+    act(() => api.undoCategorySnapshot(snapshot))
+
+    expect(api.categories.some((c) => c.id === "cat-2")).toBe(true)
+    expect(api.tips.filter((t) => t.categoryId === "cat-2")).toHaveLength(before.length)
+    before.forEach((tip) => {
+      expect(api.tips.find((t) => t.id === tip.id)).toMatchObject({
+        categoryId: "cat-2",
+        updatedAt: tip.updatedAt,
+      })
+    })
+  })
+
+  it("删除标签后可撤销：完整恢复技巧原有 tagIds 顺序、其他标签与更新时间", () => {
+    renderApp()
+    const target = api.tips.find((t) => (t.tagIds || []).includes("tag-1") && (t.tagIds || []).length > 1)
+      || api.tips.find((t) => (t.tagIds || []).includes("tag-1"))
+    const beforeIds = [...target.tagIds]
+    const otherTag = target.tagIds.find((id) => id !== "tag-1")
+
+    let snapshot
+    act(() => { snapshot = api.deleteTag("tag-1") })
+    expect(api.tips.find((t) => t.id === target.id).tagIds).not.toContain("tag-1")
+    if (otherTag) expect(api.tips.find((t) => t.id === target.id).tagIds).toContain(otherTag)
+
+    act(() => api.undoTagSnapshot(snapshot))
+
+    expect(api.tags.some((t) => t.id === "tag-1")).toBe(true)
+    expect(api.tags[0].id).toBe("tag-1")
+    expect(api.tips.find((t) => t.id === target.id).tagIds).toEqual(beforeIds)
+    expect(api.tips.find((t) => t.id === target.id).updatedAt).toBe(target.updatedAt)
+  })
+
+  it("合并标签后可撤销：恢复源标签并还原合并前已含目标标签的技巧", () => {
+    localStorage.setItem(
+      "ls_tags",
+      JSON.stringify([
+        { id: "tag-a", name: "清洁" },
+        { id: "tag-b", name: "去污" },
+      ])
+    )
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        { id: "t1", title: "甲", content: "", categoryId: null, tagIds: ["tag-a", "tag-b"], createdAt: 1, updatedAt: 11 },
+        { id: "t2", title: "乙", content: "", categoryId: null, tagIds: ["tag-a", "tag-c"], createdAt: 1, updatedAt: 22 },
+      ])
+    )
+    renderApp()
+
+    let snapshot
+    act(() => { snapshot = api.mergeTags("tag-a", "tag-b") })
+    expect(api.tips.find((t) => t.id === "t1").tagIds).toEqual(["tag-b"])
+    expect(api.tips.find((t) => t.id === "t2").tagIds).toEqual(["tag-c", "tag-b"])
+
+    act(() => api.undoTagSnapshot(snapshot))
+
+    expect(api.tags.map((t) => t.id)).toEqual(["tag-a", "tag-b"])
+    expect(api.tips.find((t) => t.id === "t1")).toMatchObject({ tagIds: ["tag-a", "tag-b"], updatedAt: 11 })
+    expect(api.tips.find((t) => t.id === "t2")).toMatchObject({ tagIds: ["tag-a", "tag-c"], updatedAt: 22 })
+
+    let invalid
+    act(() => { invalid = api.mergeTags("tag-b", "tag-b") })
+    expect(invalid).toBeNull()
+  })
 })
