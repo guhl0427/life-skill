@@ -1158,3 +1158,77 @@ describe("Home 使用状态筛选", () => {
     expect(screen.getByRole("button", { name: "🌱 未用过" })).toHaveAttribute("aria-pressed", "false")
   })
 })
+
+describe("Home 搜索语法", () => {
+  beforeEach(() => {
+    localStorage.setItem(
+      "ls_tags",
+      JSON.stringify([
+        { id: "tag-save", name: "省钱" },
+        { id: "tag-clean", name: "清洁" },
+      ])
+    )
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "custom-a",
+          title: "旧盒改造",
+          content: "用旧鞋盒做抽屉分隔",
+          categoryId: null,
+          tagIds: ["tag-save"],
+          starred: false,
+          createdAt: 3,
+          updatedAt: 3,
+        },
+        {
+          id: "custom-b",
+          title: "省钱去垢法",
+          content: "小苏打加水垢，别用钢丝球",
+          categoryId: null,
+          tagIds: ["tag-clean"],
+          starred: false,
+          createdAt: 2,
+          updatedAt: 2,
+        },
+        {
+          id: "custom-c",
+          title: "白醋清洁",
+          content: "省钱又温和的去垢方法",
+          categoryId: null,
+          tagIds: ["tag-clean"],
+          starred: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ])
+    )
+  })
+
+  it("#标签 只展示带对应标签的技巧，不误收标题正文同名词的技巧", () => {
+    renderHome(["/?q=" + encodeURIComponent("#省钱")])
+
+    const grid = cardGrid()
+    expect(within(grid).getByText("旧盒改造")).toBeInTheDocument()
+    expect(within(grid).queryByText("省钱去垢法")).not.toBeInTheDocument()
+    expect(within(grid).queryByText("白醋清洁")).not.toBeInTheDocument()
+  })
+
+  it("普通关键词跨标题正文与标签命中，并用 -排除词 剔除包含排除词的技巧", () => {
+    renderHome(["/?q=" + encodeURIComponent("省钱 -钢丝球")])
+
+    const grid = cardGrid()
+    expect(within(grid).getByText("白醋清洁")).toBeInTheDocument()
+    expect(within(grid).getByText("旧盒改造")).toBeInTheDocument()
+    expect(within(grid).queryByText("省钱去垢法")).not.toBeInTheDocument()
+  })
+
+  it("纯排除搜索展示所有未包含排除词的技巧", () => {
+    renderHome(["/?q=" + encodeURIComponent("-钢丝球")])
+
+    const grid = cardGrid()
+    expect(within(grid).getByText("旧盒改造")).toBeInTheDocument()
+    expect(within(grid).getByText("白醋清洁")).toBeInTheDocument()
+    expect(within(grid).queryByText("省钱去垢法")).not.toBeInTheDocument()
+  })
+})

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { render, screen, fireEvent, within } from "@testing-library/react"
-import { MemoryRouter } from "react-router-dom"
+import { MemoryRouter, useLocation } from "react-router-dom"
 import { AppProvider } from "../context/AppContext"
 import Layout from "./Layout"
 
-const SEARCH_PLACEHOLDER = "搜索标题、内容、标签..."
+const SEARCH_PLACEHOLDER = "搜索内容、#标签、-排除词..."
 
 function renderLayout(initialEntries = ["/"]) {
   return render(
@@ -68,5 +68,31 @@ describe("Layout 搜索历史", () => {
 
     fireEvent.change(input, { target: { value: "柠" } })
     expect(screen.queryByRole("group", { name: "最近搜索" })).not.toBeInTheDocument()
+  })
+})
+
+describe("Layout 搜索提交", () => {
+  it("带 # 与 - 的搜索词编码进地址栏且不会变成锚点，跳转后输入框回显一致", () => {
+    function Probe() {
+      const location = useLocation()
+      return <div data-testid="loc">{location.pathname + location.search + location.hash}</div>
+    }
+
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <AppProvider>
+          <Layout>
+            <Probe />
+          </Layout>
+        </AppProvider>
+      </MemoryRouter>
+    )
+
+    const input = screen.getByPlaceholderText(SEARCH_PLACEHOLDER)
+    fireEvent.change(input, { target: { value: "#省钱 -钢丝球" } })
+    fireEvent.submit(input.closest("form"))
+
+    expect(screen.getByTestId("loc").textContent).toBe("/?q=" + encodeURIComponent("#省钱 -钢丝球"))
+    expect(screen.getByPlaceholderText(SEARCH_PLACEHOLDER)).toHaveValue("#省钱 -钢丝球")
   })
 })

@@ -121,7 +121,8 @@ function SearchBox({ initialQuery, onSubmit, onClear, inputRef }) {
           type="text"
           name="q"
           aria-keyshortcuts="/ Control+K Meta+K"
-          placeholder="搜索标题、内容、标签..."
+          placeholder="搜索内容、#标签、-排除词..."
+          title="支持 #标签 限定标签搜索、-关键词 排除结果，多个条件用空格分隔"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onFocus={() => setHistoryOpen(true)}
