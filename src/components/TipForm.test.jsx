@@ -228,3 +228,123 @@ describe("TipForm 步骤编辑增强", () => {
     expect(screen.queryByLabelText("步骤 2")).not.toBeInTheDocument()
   })
 })
+
+describe("TipForm 材料编辑增强", () => {
+  const withMaterials = (materials) => ({
+    id: "tip-mat",
+    title: "带材料技巧",
+    content: "内容",
+    materials,
+  })
+
+  it("按 Enter 在当前材料后插入空行并聚焦，不触发表单提交且兼容输入法组合状态", () => {
+    const onSubmit = setup()
+    fillRequiredFields()
+
+    fireEvent.click(screen.getByRole("button", { name: "+ 添加材料" }))
+    const input1 = screen.getByLabelText("材料 1")
+    fireEvent.change(input1, { target: { value: "柠檬 1 个" } })
+    fireEvent.keyDown(input1, { key: "Enter", keyCode: 13 })
+
+    expect(onSubmit).not.toHaveBeenCalled()
+    const input2 = screen.getByLabelText("材料 2")
+    expect(input2).toHaveValue("")
+    expect(input2).toHaveFocus()
+
+    fireEvent.change(input2, { target: { value: "食盐 5g" } })
+    fireEvent.keyDown(input2, { key: "Enter", isComposing: true })
+    fireEvent.keyDown(input2, { key: "Enter", keyCode: 229 })
+    expect(screen.queryByLabelText("材料 3")).not.toBeInTheDocument()
+
+    fireEvent.keyDown(input2, { key: "Enter", keyCode: 13 })
+    expect(screen.getByLabelText("材料 3")).toHaveValue("")
+
+    fireEvent.keyDown(screen.getByLabelText("材料 1"), { key: "Enter", keyCode: 13 })
+    expect(screen.getByLabelText("材料 2")).toHaveValue("")
+    expect(screen.getByLabelText("材料 3")).toHaveValue("食盐 5g")
+
+    fireEvent.click(screen.getByRole("button", { name: "保存" }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ materials: ["柠檬 1 个", "食盐 5g"] })
+    )
+  })
+
+  it("空材料行按 Backspace 移除并聚焦相邻行，非空行不触发", () => {
+    setup(withMaterials(["盐", "", "糖"]))
+
+    fireEvent.keyDown(screen.getByLabelText("材料 2"), { key: "Backspace" })
+    expect(screen.queryByLabelText("材料 3")).not.toBeInTheDocument()
+    expect(screen.getByLabelText("材料 1")).toHaveValue("盐")
+    expect(screen.getByLabelText("材料 1")).toHaveFocus()
+    expect(screen.getByLabelText("材料 2")).toHaveValue("糖")
+
+    const first = screen.getByLabelText("材料 1")
+    fireEvent.keyDown(first, { key: "Backspace" })
+    expect(first).toHaveValue("盐")
+    expect(screen.getByLabelText("材料 2")).toHaveValue("糖")
+
+    fireEvent.change(first, { target: { value: "" } })
+    fireEvent.keyDown(screen.getByLabelText("材料 1"), { key: "Backspace" })
+    expect(screen.getByLabelText("材料 1")).toHaveValue("糖")
+    expect(screen.getByLabelText("材料 1")).toHaveFocus()
+    expect(screen.queryByLabelText("材料 2")).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText("材料 1"), { target: { value: "" } })
+    fireEvent.keyDown(screen.getByLabelText("材料 1"), { key: "Backspace" })
+    expect(screen.queryByLabelText("材料 1")).not.toBeInTheDocument()
+  })
+
+  it("粘贴多行文本自动拆分材料、去项目符号、保留光标前后内容并限制 40 字", () => {
+    setup()
+    fireEvent.click(screen.getByRole("button", { name: "+ 添加材料" }))
+    const input = screen.getByLabelText("材料 1")
+
+    fireEvent.paste(input, {
+      clipboardData: { getData: () => "1. 柠檬 1 个\r\n- 食盐 5g\n• 小苏打" },
+    })
+
+    expect(screen.getByLabelText("材料 1")).toHaveValue("柠檬 1 个")
+    expect(screen.getByLabelText("材料 2")).toHaveValue("食盐 5g")
+    const last = screen.getByLabelText("材料 3")
+    expect(last).toHaveValue("小苏打")
+    expect(last).toHaveFocus()
+    expect(screen.queryByLabelText("材料 4")).not.toBeInTheDocument()
+
+    const single = fireEvent.paste(last, { clipboardData: { getData: () => "单行材料" } })
+    expect(single).toBe(true)
+    fireEvent.paste(last, { clipboardData: { getData: () => "\n \n" } })
+    expect(screen.queryByLabelText("材料 4")).not.toBeInTheDocument()
+
+    const longText = "料".repeat(45)
+    const firstInput = screen.getByLabelText("材料 1")
+    fireEvent.change(firstInput, { target: { value: "" } })
+    firstInput.setSelectionRange(0, 0)
+    fireEvent.paste(firstInput, {
+      clipboardData: { getData: () => `${longText}\n白醋` },
+    })
+    expect(screen.getByLabelText("材料 1")).toHaveValue("料".repeat(40))
+    expect(screen.getByLabelText("材料 2")).toHaveValue("白醋")
+  })
+
+  it("上移/下移按钮与 Alt + ↑ / ↓ 调整材料顺序并保留焦点", () => {
+    const onSubmit = setup(withMaterials(["甲", "乙", "丙"]))
+
+    expect(screen.getByRole("button", { name: "上移材料 1" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "下移材料 3" })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole("button", { name: "下移材料 1" }))
+    expect(screen.getByLabelText("材料 1")).toHaveValue("乙")
+    expect(screen.getByLabelText("材料 2")).toHaveValue("甲")
+
+    const third = screen.getByLabelText("材料 3")
+    third.focus()
+    fireEvent.keyDown(third, { key: "ArrowUp", altKey: true })
+    expect(screen.getByLabelText("材料 2")).toHaveValue("丙")
+    expect(screen.getByLabelText("材料 2")).toHaveFocus()
+
+    fireEvent.click(screen.getByRole("button", { name: "保存" }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ materials: ["乙", "丙", "甲"] })
+    )
+  })
+})
