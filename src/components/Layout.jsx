@@ -7,6 +7,7 @@ import {
   rememberSearch,
 } from "../utils/searchHistory"
 import Icon from "./Icon"
+import Logo from "./Logo"
 import { btnPrimary, btnSm } from "./ui"
 
 const navClass = () => "nav-item"
@@ -368,8 +369,8 @@ export default function Layout({ children }) {
           className="group mb-5 flex items-center gap-3 rounded-sketch px-1.5 py-2"
           onClick={closeMenu}
         >
-          <span className="flex h-10 w-10 shrink-0 -rotate-3 items-center justify-center rounded-sketch border-[1.5px] border-ink/70 bg-card font-display text-[19px] text-primary shadow-[2px_2px_0_var(--line)] transition-transform duration-300 group-hover:rotate-0">
-            技
+          <span className="flex h-10 w-10 shrink-0 -rotate-3 items-center justify-center rounded-sketch border-[1.5px] border-ink/70 bg-card shadow-[2px_2px_0_var(--line)] transition-transform duration-300 group-hover:rotate-0">
+            <Logo className="h-7 w-7" />
           </span>
           <span className="flex flex-col leading-none">
             <span className="font-display text-[22px] tracking-wide text-ink">

@@ -1,4 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="3" y="3" width="26" height="26" rx="6" ry="6" fill="#7EB8A0" stroke="#3D3D3D" stroke-width="2" stroke-dasharray="2 1.5"/>
-  <text x="16" y="22" text-anchor="middle" font-size="18" fill="#fff">✏️</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <style>
+    .tile { fill: #FFFDF7; stroke: #26241E; stroke-opacity: 0.75; }
+    .cover { fill: #2F614E; stroke: #26241E; }
+    .spine { fill: #26241E; fill-opacity: 0.2; }
+    .stitch { stroke: #FFFDF5; opacity: 0.55; }
+    .sprout { fill: #FFFDF5; stroke: #FFFDF5; }
+    .ribbon { fill: #D97A3E; stroke: #26241E; }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #1F2822; stroke: #EFE8D9; stroke-opacity: 0.65; }
+      .cover { fill: #8FC7A8; stroke: #EFE8D9; }
+      .spine { fill: #EFE8D9; fill-opacity: 0.2; }
+      .stitch { stroke: #10231B; opacity: 0.5; }
+      .sprout { fill: #10231B; stroke: #10231B; }
+      .ribbon { fill: #E59A58; stroke: #EFE8D9; }
+    }
+  </style>
+  <rect class="tile" x="1.5" y="1.5" width="37" height="37" rx="9" stroke-width="2"/>
+  <path class="ribbon" d="M22.6 29.4h5.2V37l-2.6-2.6L22.6 37Z" stroke-width="1.2" stroke-linejoin="round"/>
+  <path class="cover" d="M12.2 3.4h15.6c2.4 0 4.4 2 4.4 4.4v19.4c0 2.4-2 4.4-4.4 4.4H12.2c-2.4 0-4.4-2-4.4-4.4V7.8c0-2.4 2-4.4 4.4-4.4Z" stroke-width="1.5" stroke-linejoin="round"/>
+  <path class="spine" d="M12.2 3.4c-2.4 0-4.4 2-4.4 4.4v19.4c0 2.4 2 4.4 4.4 4.4Z"/>
+  <path class="stitch" d="M12.2 9.2v16.8" fill="none" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="1.4 2.6"/>
+  <path class="sprout" d="M21.4 25.8V17.4" fill="none" stroke-width="2.4" stroke-linecap="round"/>
+  <path class="sprout" d="M21.4 17.8Q20.8 12.2 14.6 10.4Q16 15.8 21.4 17.8Z" stroke="none"/>
+  <path class="sprout" d="M21.4 17.8Q22 12.2 28.2 10.4Q26.8 15.8 21.4 17.8Z" stroke="none"/>
 </svg>
