@@ -1231,4 +1231,22 @@ describe("Home 搜索语法", () => {
     expect(within(grid).getByText("白醋清洁")).toBeInTheDocument()
     expect(within(grid).queryByText("省钱去垢法")).not.toBeInTheDocument()
   })
+
+  it("-#标签 剔除带指定标签的技巧，正文含同名文字但无该标签的仍保留", () => {
+    renderHome(["/?q=" + encodeURIComponent("-#省钱")])
+
+    const grid = cardGrid()
+    expect(within(grid).queryByText("旧盒改造")).not.toBeInTheDocument()
+    expect(within(grid).getByText("省钱去垢法")).toBeInTheDocument()
+    expect(within(grid).getByText("白醋清洁")).toBeInTheDocument()
+  })
+
+  it("-#标签 与普通关键词组合时先匹配关键词再剔除指定标签", () => {
+    renderHome(["/?q=" + encodeURIComponent("省钱 -#清洁")])
+
+    const grid = cardGrid()
+    expect(within(grid).getByText("旧盒改造")).toBeInTheDocument()
+    expect(within(grid).queryByText("省钱去垢法")).not.toBeInTheDocument()
+    expect(within(grid).queryByText("白醋清洁")).not.toBeInTheDocument()
+  })
 })
