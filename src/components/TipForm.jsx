@@ -8,18 +8,41 @@ const quickAction =
 
 const DRAFT_PREFIX = "ls_draft:"
 const STEP_MAX_LENGTH = 200
+const MATERIAL_MAX_LENGTH = 40
 const LIST_PREFIX_PATTERN = /^\s*(?:\d{1,3}[.、)）]|[-*+•·])\s*/
 
-const stepActionBtn =
+const listActionBtn =
   "flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-sm text-ink-faint transition-colors hover:bg-primary-light hover:text-primary disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-faint"
 
-// 把多行粘贴文本拆成独立步骤，去掉每行开头的序号或项目符号并忽略空行
-function splitPastedSteps(text) {
+// 把多行粘贴文本拆成独立列表项，去掉每行开头的序号或项目符号并忽略空行
+function splitPastedListItems(text) {
   return text
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((line) => line.replace(LIST_PREFIX_PATTERN, "").trim())
     .filter(Boolean)
+}
+
+// 计算多行粘贴后的列表行内容与光标位置，材料与步骤共用同一套拼接规则
+function buildPasteRows(value, start, end, lines, maxLength) {
+  const items = lines.map((line) => line.slice(0, maxLength))
+  const head = value.slice(0, start)
+  const tail = value.slice(end)
+  // 整行复制得到的单行文本带换行符，粘贴到非空行时应独立成行而非拼在末尾
+  const wholeLineCopy = items.length === 1 && (head !== "" || tail !== "")
+  if (wholeLineCopy) {
+    const rows = [...(head !== "" ? [head] : []), items[0], ...(tail !== "" ? [tail] : [])]
+    return { rows, focusOffset: head !== "" ? 1 : 0, caret: items[0].length }
+  }
+  if (items.length === 1) {
+    const row = (head + items[0] + tail).slice(0, maxLength)
+    return { rows: [row], focusOffset: 0, caret: Math.min(row.length, (head + items[0]).length) }
+  }
+  const first = (head + items[0]).slice(0, maxLength)
+  const lastLine = items[items.length - 1]
+  const last = (lastLine + tail).slice(0, maxLength)
+  const rows = [first, ...items.slice(1, -1), last]
+  return { rows, focusOffset: rows.length - 1, caret: Math.min(last.length, lastLine.length) }
 }
 const emptyDraft = {
   title: "",
@@ -134,6 +157,8 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
   const [newTagName, setNewTagName] = useState("")
   const stepInputRefs = useRef([])
   const pendingStepFocus = useRef(null)
+  const materialInputRefs = useRef([])
+  const pendingMaterialFocus = useRef(null)
 
   // 内容有改动时自动保存草稿，离开页面后再次进入可恢复
   useEffect(() => {
@@ -160,6 +185,19 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
       input.setSelectionRange(target.caret, target.caret)
     }
   }, [steps])
+
+  // 材料插入、粘贴拆分或调序后同样把焦点落到目标输入框
+  useEffect(() => {
+    const target = pendingMaterialFocus.current
+    if (!target) return
+    pendingMaterialFocus.current = null
+    const input = materialInputRefs.current[target.index]
+    if (!input) return
+    input.focus()
+    if (typeof target.caret === "number") {
+      input.setSelectionRange(target.caret, target.caret)
+    }
+  }, [materials])
 
   const clearDraft = () => {
     try {
@@ -265,7 +303,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
   const handleStepPaste = (e, index) => {
     const text = e.clipboardData?.getData("text/plain") ?? ""
     if (!text.includes("\n")) return
-    const lines = splitPastedSteps(text)
+    const lines = splitPastedListItems(text)
     e.preventDefault()
     if (lines.length === 0) return
 
@@ -273,34 +311,10 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
     const input = e.currentTarget
     const start = input.selectionStart ?? value.length
     const end = input.selectionEnd ?? value.length
-    const head = value.slice(0, start)
-    const tail = value.slice(end)
-    const items = lines.map((line) => line.slice(0, STEP_MAX_LENGTH))
+    const { rows, focusOffset, caret } = buildPasteRows(value, start, end, lines, STEP_MAX_LENGTH)
 
-    let insertedRows
-    let focusIndex
-    let caret
-    // 整行复制得到的单行文本带换行符，粘贴到非空步骤时应独立成新行而非拼在末尾
-    const wholeLineCopy = items.length === 1 && (head !== "" || tail !== "")
-    if (wholeLineCopy) {
-      insertedRows = [...(head !== "" ? [head] : []), items[0], ...(tail !== "" ? [tail] : [])]
-      focusIndex = index + (head !== "" ? 1 : 0)
-      caret = items[0].length
-    } else if (items.length === 1) {
-      insertedRows = [(head + items[0] + tail).slice(0, STEP_MAX_LENGTH)]
-      focusIndex = index
-      caret = Math.min(insertedRows[0].length, (head + items[0]).length)
-    } else {
-      const first = (head + items[0]).slice(0, STEP_MAX_LENGTH)
-      const lastLine = items[items.length - 1]
-      const last = (lastLine + tail).slice(0, STEP_MAX_LENGTH)
-      insertedRows = [first, ...items.slice(1, -1), last]
-      focusIndex = index + insertedRows.length - 1
-      caret = Math.min(last.length, lastLine.length)
-    }
-
-    pendingStepFocus.current = { index: focusIndex, caret }
-    setSteps((prev) => [...prev.slice(0, index), ...insertedRows, ...prev.slice(index + 1)])
+    pendingStepFocus.current = { index: index + focusOffset, caret }
+    setSteps((prev) => [...prev.slice(0, index), ...rows, ...prev.slice(index + 1)])
   }
 
   const updateMaterial = (index, value) => {
@@ -309,6 +323,68 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
 
   const removeMaterial = (index) => {
     setMaterials((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const moveMaterial = (index, delta, caret = null) => {
+    const target = index + delta
+    if (target < 0 || target >= materials.length) return
+    pendingMaterialFocus.current = { index: target, caret }
+    setMaterials((prev) => {
+      if (target < 0 || target >= prev.length) return prev
+      const next = [...prev]
+      const [moved] = next.splice(index, 1)
+      next.splice(target, 0, moved)
+      return next
+    })
+  }
+
+  const handleMaterialKeyDown = (e, index) => {
+    if (e.key === "Enter") {
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return
+      e.preventDefault()
+      pendingMaterialFocus.current = { index: index + 1, caret: 0 }
+      setMaterials((prev) => [...prev.slice(0, index + 1), "", ...prev.slice(index + 1)])
+      return
+    }
+    // 空材料行按退格直接移除并聚焦相邻行，连续录入时不必伸手点删除按钮
+    if (e.key === "Backspace" && e.currentTarget.value === "") {
+      e.preventDefault()
+      const next = materials.filter((_, i) => i !== index)
+      if (next.length === 0) {
+        pendingMaterialFocus.current = null
+        setMaterials(next)
+        return
+      }
+      const focusIndex = Math.min(Math.max(index - 1, 0), next.length - 1)
+      pendingMaterialFocus.current = { index: focusIndex, caret: next[focusIndex].length }
+      setMaterials(next)
+      return
+    }
+    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault()
+      moveMaterial(
+        index,
+        e.key === "ArrowUp" ? -1 : 1,
+        typeof e.currentTarget.selectionStart === "number" ? e.currentTarget.selectionStart : null
+      )
+    }
+  }
+
+  const handleMaterialPaste = (e, index) => {
+    const text = e.clipboardData?.getData("text/plain") ?? ""
+    if (!text.includes("\n")) return
+    const lines = splitPastedListItems(text)
+    e.preventDefault()
+    if (lines.length === 0) return
+
+    const value = materials[index] ?? ""
+    const input = e.currentTarget
+    const start = input.selectionStart ?? value.length
+    const end = input.selectionEnd ?? value.length
+    const { rows, focusOffset, caret } = buildPasteRows(value, start, end, lines, MATERIAL_MAX_LENGTH)
+
+    pendingMaterialFocus.current = { index: index + focusOffset, caret }
+    setMaterials((prev) => [...prev.slice(0, index), ...rows, ...prev.slice(index + 1)])
   }
 
   const handleSubmit = (e) => {
@@ -445,28 +521,60 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
           </button>
         </div>
         {materials.length > 0 && (
-          <div className="flex flex-col gap-2">
-            {materials.map((item, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <span className="w-6 shrink-0 text-center font-hand text-base text-ink-faint">·</span>
-                <input
-                  className={`${field} py-1.5 text-sm`}
-                  aria-label={`材料 ${index + 1}`}
-                  maxLength={40}
-                  value={item}
-                  onChange={(e) => updateMaterial(index, e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-accent-light hover:text-danger"
-                  aria-label={`删除材料 ${index + 1}`}
-                  onClick={() => removeMaterial(index)}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-          </div>
+          <>
+            <div className="flex flex-col gap-2">
+              {materials.map((item, index) => (
+                <div key={index} className="flex items-start gap-1.5">
+                  <span className="flex h-8 w-6 shrink-0 items-center justify-center font-hand text-base text-ink-faint">·</span>
+                  <div className="min-w-0 flex-1">
+                    <input
+                      ref={(el) => { materialInputRefs.current[index] = el }}
+                      className={`${field} py-1.5 text-sm`}
+                      aria-label={`材料 ${index + 1}`}
+                      maxLength={MATERIAL_MAX_LENGTH}
+                      value={item}
+                      onChange={(e) => updateMaterial(index, e.target.value)}
+                      onKeyDown={(e) => handleMaterialKeyDown(e, index)}
+                      onPaste={(e) => handleMaterialPaste(e, index)}
+                    />
+                  </div>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      className={listActionBtn}
+                      aria-label={`上移材料 ${index + 1}`}
+                      title="上移材料（Alt + ↑）"
+                      disabled={index === 0}
+                      onClick={() => moveMaterial(index, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className={listActionBtn}
+                      aria-label={`下移材料 ${index + 1}`}
+                      title="下移材料（Alt + ↓）"
+                      disabled={index === materials.length - 1}
+                      onClick={() => moveMaterial(index, 1)}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="flex h-8 w-7 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-accent-light hover:text-danger"
+                      aria-label={`删除材料 ${index + 1}`}
+                      onClick={() => removeMaterial(index)}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-ink-faint">
+              按 Enter 添加下一项，空行按退格删除，粘贴多行文本可自动拆分；也可用 Alt + ↑ / ↓ 调整顺序。
+            </p>
+          </>
         )}
       </div>
 
@@ -509,7 +617,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
                   <div className="flex shrink-0 items-center gap-0.5">
                     <button
                       type="button"
-                      className={stepActionBtn}
+                      className={listActionBtn}
                       aria-label={`上移步骤 ${index + 1}`}
                       title="上移步骤（Alt + ↑）"
                       disabled={index === 0}
@@ -519,7 +627,7 @@ export default function TipForm({ initial, onSubmit, onCancel }) {
                     </button>
                     <button
                       type="button"
-                      className={stepActionBtn}
+                      className={listActionBtn}
                       aria-label={`下移步骤 ${index + 1}`}
                       title="下移步骤（Alt + ↓）"
                       disabled={index === steps.length - 1}
