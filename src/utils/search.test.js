@@ -166,14 +166,20 @@ describe("搜索语法（#标签 与 -排除词）", () => {
     { id: "t3", title: "白醋清洁", content: "省钱又省事", categoryId: null, tagIds: [] },
   ]
 
-  it("parseQuery 区分普通关键词、#标签与 -排除词，单独的符号按普通字符处理", () => {
-    expect(parseQuery(" 厨房 #省钱 -钢丝球 #DIY ")).toEqual({
+  it("parseQuery 区分普通关键词、#标签、-排除词与 -#排除标签，单独的符号按普通字符处理", () => {
+    expect(parseQuery(" 厨房 #省钱 -钢丝球 -#清洁 #DIY ")).toEqual({
       keywords: ["厨房"],
       tags: ["省钱", "diy"],
       excludes: ["钢丝球"],
+      excludeTags: ["清洁"],
     })
-    expect(parseQuery("# -")).toEqual({ keywords: ["#", "-"], tags: [], excludes: [] })
-    expect(parseQuery("   ")).toEqual({ keywords: [], tags: [], excludes: [] })
+    expect(parseQuery("# - -#")).toEqual({
+      keywords: ["#", "-", "-#"],
+      tags: [],
+      excludes: [],
+      excludeTags: [],
+    })
+    expect(parseQuery("   ")).toEqual({ keywords: [], tags: [], excludes: [], excludeTags: [] })
   })
 
   it("#标签 只匹配标签字段，正文或标题出现同名词不算命中", () => {
@@ -224,5 +230,41 @@ describe("搜索语法（#标签 与 -排除词）", () => {
     const parts = splitByKeywords("省钱收纳，钢丝球", "#省钱 -钢丝球")
     expect(parts.filter((part) => part.match).map((part) => part.text)).toEqual(["省钱"])
     expect(splitByKeywords("省钱收纳", "-省钱")).toEqual([{ text: "省钱收纳", match: false }])
+  })
+
+  it("-#标签 只按标签字段排除，正文或标题含同名词但无该标签时不误剔除", () => {
+    expect(matchesTip(taggedTips[0], "-#省钱", categoryMap, tagMap)).toBe(false)
+    expect(matchesTip(taggedTips[1], "-#省钱", categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(taggedTips[2], "-#省钱", categoryMap, tagMap)).toBe(true)
+  })
+
+  it("-#标签 支持大小写不敏感与部分标签名匹配", () => {
+    const upperTagMap = new Map([["tag-diy", { id: "tag-diy", name: "DIY手工" }]])
+    const item = { id: "t", title: "折纸", content: "", categoryId: null, tagIds: ["tag-diy"] }
+
+    expect(matchesTip(item, "-#DIY", categoryMap, upperTagMap)).toBe(false)
+    expect(matchesTip(item, "-#手工", categoryMap, upperTagMap)).toBe(false)
+    expect(matchesTip(item, "-#编织", categoryMap, upperTagMap)).toBe(true)
+  })
+
+  it("多个 -#标签 命中任意一个即剔除，并可与 #标签、关键词、-排除词 组合", () => {
+    const multiTagMap = new Map([...tagMap, ["tag-clean", { id: "tag-clean", name: "清洁" }]])
+    const cleanTip = { ...taggedTips[1], tagIds: ["tag-clean"] }
+
+    expect(matchesTip(taggedTips[0], "-#清洁 -#省钱", categoryMap, multiTagMap)).toBe(false)
+    expect(matchesTip(cleanTip, "-#清洁 -#省钱", categoryMap, multiTagMap)).toBe(false)
+    expect(matchesTip(taggedTips[1], "-#清洁 -#省钱", categoryMap, multiTagMap)).toBe(true)
+
+    const taggedClean = { ...taggedTips[0], content: "厨房收纳，别用钢丝球" }
+    expect(matchesTip(taggedClean, "厨房 -#清洁", categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(taggedClean, "厨房 -#省钱", categoryMap, tagMap)).toBe(false)
+    expect(matchesTip(taggedClean, "#省钱 -#清洁 -白醋", categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(taggedClean, "#省钱 -#清洁 -钢丝球", categoryMap, tagMap)).toBe(false)
+  })
+
+  it("纯 -#标签 不产生相关度得分，也不参与摘要定位与高亮", () => {
+    expect(getRelevanceScore(taggedTips[1], "-#省钱", categoryMap, tagMap)).toBe(0)
+    expect(getMatchExcerpt(taggedTips[0], "-#省钱", categoryMap, tagMap)).toBeNull()
+    expect(splitByKeywords("省钱收纳", "-#省钱")).toEqual([{ text: "省钱收纳", match: false }])
   })
 })

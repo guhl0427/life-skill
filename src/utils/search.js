@@ -1,11 +1,16 @@
-// 解析搜索语法：#标签 只匹配标签名，-词 排除包含该词的条目，其余按普通关键词处理
+// 解析搜索语法：#标签 只匹配标签名，-词 排除包含该词的条目，-#标签 排除带对应标签的条目，其余按普通关键词处理
 export function parseQuery(query) {
   const tokens = (query || "").toLowerCase().split(/\s+/).filter(Boolean)
   const keywords = []
   const tags = []
   const excludes = []
+  const excludeTags = []
   for (const token of tokens) {
-    if (token.startsWith("#") && token.length > 1) {
+    if (token.startsWith("-#")) {
+      const excludeTag = token.slice(2).replace(/^#+/, "")
+      if (excludeTag) excludeTags.push(excludeTag)
+      else keywords.push(token)
+    } else if (token.startsWith("#") && token.length > 1) {
       const tag = token.replace(/^#+/, "")
       if (tag) tags.push(tag)
       else keywords.push(token)
@@ -15,7 +20,7 @@ export function parseQuery(query) {
       keywords.push(token)
     }
   }
-  return { keywords, tags, excludes }
+  return { keywords, tags, excludes, excludeTags }
 }
 
 export function getKeywords(query) {
@@ -51,14 +56,16 @@ function buildHaystack(tip, categoryMap, tagMap) {
 }
 
 export function matchesTip(tip, query, categoryMap, tagMap) {
-  const { keywords, tags, excludes } = parseQuery(query)
-  if (keywords.length === 0 && tags.length === 0 && excludes.length === 0) return true
+  const { keywords, tags, excludes, excludeTags } = parseQuery(query)
+  if (keywords.length === 0 && tags.length === 0 && excludes.length === 0 && excludeTags.length === 0) return true
   const haystack = buildHaystack(tip, categoryMap, tagMap)
   if (!keywords.every((keyword) => haystack.includes(keyword))) return false
   if (!excludes.every((word) => !haystack.includes(word))) return false
-  if (tags.length > 0) {
+  if (tags.length > 0 || excludeTags.length > 0) {
     const tagText = getTagNames(tip, tagMap).join(" ").toLowerCase()
     if (!tags.every((tag) => tagText.includes(tag))) return false
+    // 排除标签命中任意一个即剔除，且只检查标签字段
+    if (excludeTags.some((tag) => tagText.includes(tag))) return false
   }
   return true
 }
@@ -100,7 +107,7 @@ function buildScoreFields(tip, categoryMap, tagMap) {
 
 // 计算搜索相关度得分，供搜索结果按相关度排序使用；纯排除条件不产生正向得分
 export function getRelevanceScore(tip, query, categoryMap, tagMap) {
-  const { keywords, tags, excludes } = parseQuery(query)
+  const { keywords, tags, excludes, excludeTags } = parseQuery(query)
   if (!tip || (keywords.length === 0 && tags.length === 0)) return 0
 
   const fields = buildScoreFields(tip, categoryMap, tagMap)
@@ -122,6 +129,7 @@ export function getRelevanceScore(tip, query, categoryMap, tagMap) {
   if (
     tags.length === 0 &&
     excludes.length === 0 &&
+    excludeTags.length === 0 &&
     fields.title.trim().toLowerCase() === (query || "").trim().toLowerCase()
   ) {
     score += TITLE_EXACT_BONUS
