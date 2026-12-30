@@ -153,6 +153,15 @@ export function AppProvider({ children }) {
     )
   }, [setTips])
 
+  // 批量恢复只处理仍在回收站中的技巧，一次更新完成避免重复写入本地存储
+  const restoreTips = useCallback((ids) => {
+    const idSet = new Set(ids || [])
+    if (idSet.size === 0) return
+    setTips((prev) =>
+      prev.map((t) => (idSet.has(t.id) && t.deletedAt ? { ...t, deletedAt: null } : t))
+    )
+  }, [setTips])
+
   const restoreAllTips = useCallback(() => {
     setTips((prev) =>
       prev.map((t) => (t.deletedAt ? { ...t, deletedAt: null } : t))
@@ -161,6 +170,12 @@ export function AppProvider({ children }) {
 
   const purgeTip = useCallback((id) => {
     setTips((prev) => prev.filter((t) => t.id !== id))
+  }, [setTips])
+
+  const purgeTips = useCallback((ids) => {
+    const idSet = new Set(ids || [])
+    if (idSet.size === 0) return
+    setTips((prev) => prev.filter((t) => !idSet.has(t.id)))
   }, [setTips])
 
   const emptyTrash = useCallback(() => {
@@ -354,7 +369,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider
       value={{
         tips, categories, tags, categoryMap, tagMap,
-        addTip, duplicateTip, updateTip, updateTips, deleteTip, restoreTip, restoreAllTips, purgeTip, emptyTrash,
+        addTip, duplicateTip, updateTip, updateTips, deleteTip, restoreTip, restoreTips, restoreAllTips, purgeTip, purgeTips, emptyTrash,
         getTip, toggleStar, togglePin, markUsed, undoLastUse,
         addCategory, updateCategory, deleteCategory, mergeCategories, undoCategorySnapshot,
         addTag, updateTag, deleteTag, mergeTags, undoTagSnapshot, importData,

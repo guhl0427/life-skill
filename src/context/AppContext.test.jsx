@@ -128,6 +128,41 @@ describe("AppProvider", () => {
     expect(api.tips.some((t) => t.id === "tip-3")).toBe(true)
   })
 
+  it("批量恢复只恢复指定的已删除技巧，忽略空列表与未删除项", () => {
+    renderApp()
+    act(() => {
+      api.deleteTip("tip-1")
+      api.deleteTip("tip-2")
+      api.deleteTip("tip-3")
+    })
+    const untouchedActive = api.tips.find((t) => t.id === "tip-4")
+
+    act(() => api.restoreTips([]))
+    expect(api.tips.filter((t) => t.deletedAt)).toHaveLength(3)
+
+    act(() => api.restoreTips(["tip-1", "tip-3", "tip-4", "not-exist"]))
+
+    expect(api.tips.find((t) => t.id === "tip-1").deletedAt).toBeNull()
+    expect(api.tips.find((t) => t.id === "tip-3").deletedAt).toBeNull()
+    expect(api.tips.find((t) => t.id === "tip-2").deletedAt).toBeTruthy()
+    expect(api.tips.find((t) => t.id === "tip-4")).toEqual(untouchedActive)
+  })
+
+  it("批量永久删除只移除指定条目，忽略空列表", () => {
+    renderApp()
+    const total = api.tips.length
+
+    act(() => api.purgeTips([]))
+    expect(api.tips).toHaveLength(total)
+
+    act(() => api.purgeTips(["tip-1", "tip-3", "not-exist"]))
+
+    expect(api.tips).toHaveLength(total - 2)
+    expect(api.tips.some((t) => t.id === "tip-1")).toBe(false)
+    expect(api.tips.some((t) => t.id === "tip-3")).toBe(false)
+    expect(api.tips.some((t) => t.id === "tip-2")).toBe(true)
+  })
+
   it("标记使用会累加次数且不改变更新时间", () => {
     renderApp()
     const before = api.tips.find((t) => t.id === "tip-1")
