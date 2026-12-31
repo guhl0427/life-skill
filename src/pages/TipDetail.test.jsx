@@ -106,6 +106,88 @@ describe("TipDetail 相关技巧", () => {
     expect(screen.getByRole("link", { name: "同标签技巧" })).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "无关技巧" })).not.toBeInTheDocument()
   })
+
+  it("共享标签多的技巧排在只同分类的技巧之前", () => {
+    const makeTip = (id, title, categoryId, tagIds, createdAt) => ({
+      id,
+      title,
+      content: "内容",
+      categoryId,
+      tagIds,
+      starred: false,
+      createdAt,
+      updatedAt: createdAt,
+    })
+    localStorage.setItem(
+      "ls_tags",
+      JSON.stringify([
+        { id: "tag-descale", name: "去水垢" },
+        { id: "tag-citric", name: "柠檬酸" },
+      ])
+    )
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        makeTip("tip-cur", "当前技巧", "cat-kitchen", ["tag-descale", "tag-citric"], 6000),
+        makeTip("tip-cat-1", "同分类技巧一", "cat-kitchen", [], 5000),
+        makeTip("tip-cat-2", "同分类技巧二", "cat-kitchen", [], 4000),
+        makeTip("tip-cat-3", "同分类技巧三", "cat-kitchen", [], 3000),
+        makeTip("tip-two-tags", "同标签技巧", "cat-other", ["tag-descale", "tag-citric"], 2000),
+        makeTip("tip-one-tag", "单标签相关技巧", "cat-other", ["tag-descale"], 1000),
+      ])
+    )
+
+    renderDetail("tip-cur")
+
+    const region = screen.getByRole("region", { name: "相关技巧" })
+    const orderedTitles = ["同标签技巧", "单标签相关技巧", "同分类技巧一"]
+    orderedTitles.forEach((title) => {
+      expect(within(region).getByRole("link", { name: title })).toBeInTheDocument()
+    })
+    const text = region.textContent
+    expect(text.indexOf("同标签技巧")).toBeLessThan(text.indexOf("单标签相关技巧"))
+    expect(text.indexOf("单标签相关技巧")).toBeLessThan(text.indexOf("同分类技巧一"))
+    expect(within(region).queryByRole("link", { name: "同分类技巧二" })).not.toBeInTheDocument()
+    expect(within(region).queryByRole("link", { name: "同分类技巧三" })).not.toBeInTheDocument()
+  })
+
+  it("展示同分类与共享标签理由，标签链接指向对应筛选", () => {
+    localStorage.setItem(
+      "ls_tags",
+      JSON.stringify([{ id: "tag-descale", name: "去水垢" }])
+    )
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        {
+          id: "tip-a",
+          title: "当前技巧",
+          content: "内容",
+          categoryId: "cat-1",
+          tagIds: ["tag-descale"],
+          createdAt: 2000,
+          updatedAt: 2000,
+        },
+        {
+          id: "tip-b",
+          title: "同分类同标签技巧",
+          content: "内容",
+          categoryId: "cat-1",
+          tagIds: ["tag-descale"],
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ])
+    )
+
+    renderDetail("tip-a")
+
+    const region = screen.getByRole("region", { name: "相关技巧" })
+    expect(within(region).getByText("同分类")).toBeInTheDocument()
+    const tagLink = within(region).getByRole("link", { name: "#去水垢" })
+    expect(tagLink.getAttribute("href")).toContain("tag=tag-descale")
+    expect(within(region).getByRole("link", { name: "同分类同标签技巧" })).toBeInTheDocument()
+  })
 })
 
 describe("TipDetail 使用记录", () => {

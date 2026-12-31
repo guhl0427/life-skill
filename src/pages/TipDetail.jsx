@@ -8,6 +8,7 @@ import { downloadTipMarkdown } from "../utils/exportTip"
 import { rememberRecentTip } from "../utils/recentTips"
 import { buildUsageHistory } from "../utils/usageActivity"
 import { clearStepProgress, readStepProgress, toggleStepProgress } from "../utils/stepProgress"
+import { getRelatedTips } from "../utils/relatedTips"
 import ShareImageDialog from "../components/ShareImageDialog"
 import { btnPrimary, btnOutline, btnDanger, btnSm } from "../components/ui"
 
@@ -171,15 +172,7 @@ export default function TipDetail() {
   const tipTags = (tip.tagIds || []).map((tid) => tagMap.get(tid)).filter(Boolean)
   const usageHistory = tip.usageCount > 0 ? buildUsageHistory(tip) : []
 
-  const activeTips = tips.filter((t) => !t.deletedAt)
-  const tipTagIds = new Set(tip.tagIds || [])
-  const related = activeTips
-    .filter((other) => {
-      if (other.id === tip.id) return false
-      if (tip.categoryId && other.categoryId === tip.categoryId) return true
-      return (other.tagIds || []).some((tagId) => tipTagIds.has(tagId))
-    })
-    .slice(0, 3)
+  const related = getRelatedTips(tip, tips, tagMap, 3)
 
   const handleDelete = () => {
     deleteTip(id)
@@ -426,21 +419,51 @@ export default function TipDetail() {
         )}
 
         {related.length > 0 && (
-          <div className="mt-9">
-            <h2 className="mb-3 font-display text-lg text-ink">相关技巧</h2>
+          <section aria-labelledby="related-tips-heading" className="mt-9">
+            <h2 id="related-tips-heading" className="mb-3 font-display text-lg text-ink">相关技巧</h2>
             <div className="flex flex-col gap-2.5">
-              {related.map((item) => (
-                <Link
-                  key={item.id}
-                  to={"/tips/" + item.id}
-                  className="group flex items-center justify-between gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 text-sm text-ink-soft shadow-[2px_3px_0_var(--line-soft)] transition-all duration-200 hover:-translate-y-px hover:border-primary hover:text-primary hover:shadow-ink"
-                >
-                  <span className="min-w-0 truncate">{item.title}</span>
-                  <span aria-hidden="true" className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary">→</span>
-                </Link>
-              ))}
+              {related.map((item) => {
+                const visibleTags = item.sharedTags.slice(0, 3)
+                const extraTagCount = item.sharedTags.length - visibleTags.length
+                return (
+                  <div
+                    key={item.id}
+                    className="group flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-sketch border-[1.5px] border-line bg-card px-4 py-2.5 shadow-[2px_3px_0_var(--line-soft)] transition-all duration-200 hover:-translate-y-px hover:border-primary hover:shadow-ink"
+                  >
+                    <Link
+                      to={"/tips/" + item.id}
+                      className="flex min-w-0 flex-1 basis-44 items-center justify-between gap-2 text-sm text-ink transition-colors duration-200 group-hover:text-primary"
+                    >
+                      <span className="truncate">{item.title}</span>
+                      <span aria-hidden="true" className="shrink-0 text-ink-faint transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary">→</span>
+                    </Link>
+                    {(item.sameCategory || visibleTags.length > 0) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {item.sameCategory && (
+                          <span className="rounded-full border border-line-soft bg-paper-deep px-2 py-0.5 text-[11px] leading-snug text-ink-faint">
+                            同分类
+                          </span>
+                        )}
+                        {visibleTags.map((tag) => (
+                          <Link
+                            key={tag.id}
+                            to={"/?tag=" + encodeURIComponent(tag.id)}
+                            title={`查看标签 #${tag.name} 的全部技巧`}
+                            className="rounded-full bg-paper-deep px-2 py-0.5 text-[11px] leading-snug text-ink-soft transition-colors duration-200 hover:bg-primary-light hover:text-primary"
+                          >
+                            #{tag.name}
+                          </Link>
+                        ))}
+                        {extraTagCount > 0 && (
+                          <span className="px-1 text-[11px] text-ink-faint">+{extraTagCount}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
-          </div>
+          </section>
         )}
 
         {showDelete && (
