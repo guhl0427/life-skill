@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { render, screen, fireEvent, within } from "@testing-library/react"
+import { MemoryRouter, useLocation } from "react-router-dom"
 import { AppProvider } from "../context/AppContext"
 import Tags from "./Tags"
 
@@ -38,11 +39,19 @@ beforeEach(() => {
   localStorage.setItem("ls_tips", JSON.stringify(tips))
 })
 
-function renderTags() {
+function LocationProbe() {
+  const location = useLocation()
+  return <div data-testid="location" hidden>{location.pathname + location.search}</div>
+}
+
+function renderTags(initialEntries = ["/tags"]) {
   return render(
-    <AppProvider>
-      <Tags />
-    </AppProvider>
+    <MemoryRouter initialEntries={initialEntries}>
+      <LocationProbe />
+      <AppProvider>
+        <Tags />
+      </AppProvider>
+    </MemoryRouter>
   )
 }
 
@@ -130,5 +139,77 @@ describe("标签删除与合并撤销", () => {
 
     expect(screen.queryByRole("button", { name: "撤销" })).not.toBeInTheDocument()
     expect(storedTags().filter((t) => t.name === "清洁")).toHaveLength(1)
+  })
+})
+
+describe("Tags 查找、排序与未使用筛选", () => {
+  function seedFixtures() {
+    localStorage.setItem(
+      "ls_tags",
+      JSON.stringify([
+        { id: "tag-a", name: "清洁" },
+        { id: "tag-b", name: "去污" },
+        { id: "tag-c", name: "闲置" },
+        { id: "tag-d", name: "省时" },
+      ])
+    )
+    const makeTip = (id, tagIds, deletedAt = null) => ({
+      id,
+      title: id,
+      content: "",
+      categoryId: null,
+      tagIds,
+      starred: false,
+      deletedAt,
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        makeTip("t1", ["tag-a"]),
+        makeTip("t2", ["tag-a", "tag-b"]),
+        // 回收站技巧上的标签不计入使用数
+        makeTip("t3", ["tag-c"], 88),
+      ])
+    )
+  }
+
+  const visibleNames = () =>
+    Array.from(document.querySelectorAll(".mgmt-item")).map(
+      (row) => within(row).getByRole("link").textContent
+    )
+
+  it("支持按名称搜索与无结果时清除筛选", () => {
+    seedFixtures()
+    renderTags()
+
+    fireEvent.change(screen.getByLabelText("搜索标签"), { target: { value: "污" } })
+    expect(visibleNames()).toEqual(["去污"])
+
+    fireEvent.change(screen.getByLabelText("搜索标签"), { target: { value: "没有这个词" } })
+    expect(screen.getByText("没有匹配的标签")).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole("button", { name: "清除筛选" })[0])
+    expect(visibleNames()).toEqual(["清洁", "去污", "闲置", "省时"])
+  })
+
+  it("支持只看未使用标签、URL 参数直达与排序，名称链接直达标签筛选", () => {
+    seedFixtures()
+    renderTags(["/tags?unused=1"])
+    expect(screen.getByRole("button", { name: /只看未使用/ })).toHaveAttribute("aria-pressed", "true")
+    expect(visibleNames()).toEqual(["闲置", "省时"])
+
+    fireEvent.click(screen.getByRole("button", { name: "清除筛选" }))
+    expect(screen.getByTestId("location").textContent).not.toContain("unused=1")
+
+    fireEvent.click(screen.getByLabelText("标签排序"))
+    fireEvent.click(screen.getByRole("option", { name: "技巧最多" }))
+    expect(visibleNames()).toEqual(["清洁", "去污", "闲置", "省时"])
+
+    fireEvent.click(screen.getByLabelText("标签排序"))
+    fireEvent.click(screen.getByRole("option", { name: "默认顺序" }))
+    expect(visibleNames()).toEqual(["清洁", "去污", "闲置", "省时"])
+
+    expect(screen.getByRole("link", { name: "清洁" })).toHaveAttribute("href", "/?tag=tag-a")
   })
 })

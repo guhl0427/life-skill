@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import ConfirmDialog from "../components/ConfirmDialog"
 import Select from "../components/Select"
+import TaxonomyToolbar from "../components/TaxonomyToolbar"
+import {
+  countUnusedTaxonomyItems,
+  filterTaxonomyItems,
+  normalizeTaxonomySort,
+} from "../utils/taxonomyFilter"
 import { btnPrimary, btnOutline, btnDanger, btnSm, field, label, pageTitle, pageEyebrow, pageSubtitle } from "../components/ui"
 
 const colorOptions = ["#7EB8A0","#F4A261","#E8A87C","#A8D5BA","#C9B8E0","#F7C6C6","#B8D4E3","#D4C9B8"]
@@ -110,6 +117,10 @@ export default function Categories() {
   const [mergeTargetId, setMergeTargetId] = useState("")
   const [notice, setNotice] = useState("")
   const [undoSnapshot, setUndoSnapshot] = useState(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const keyword = searchParams.get("q") || ""
+  const sort = normalizeTaxonomySort(searchParams.get("sort"))
+  const unusedOnly = searchParams.get("unused") === "1"
 
   // 提示条保留一段时间供点击撤销，超时自动收起
   useEffect(() => {
@@ -129,6 +140,49 @@ export default function Categories() {
     }
     return counts
   }, [tips])
+
+  const unusedCount = useMemo(
+    () => countUnusedTaxonomyItems(categories, countByCat),
+    [categories, countByCat]
+  )
+  const visibleCategories = useMemo(
+    () => filterTaxonomyItems(categories, countByCat, { keyword, sort, unusedOnly }),
+    [categories, countByCat, keyword, sort, unusedOnly]
+  )
+
+  const updateParams = (mutate) => {
+    const next = new URLSearchParams(searchParams)
+    mutate(next)
+    setSearchParams(next, { replace: true })
+  }
+
+  const handleKeywordChange = (value) => {
+    updateParams((params) => {
+      if (value) params.set("q", value)
+      else params.delete("q")
+    })
+  }
+
+  const handleSortChange = (value) => {
+    updateParams((params) => {
+      if (value === "default") params.delete("sort")
+      else params.set("sort", value)
+    })
+  }
+
+  const handleUnusedToggle = () => {
+    updateParams((params) => {
+      if (unusedOnly) params.delete("unused")
+      else params.set("unused", "1")
+    })
+  }
+
+  const handleResetFilters = () => {
+    updateParams((params) => {
+      params.delete("q")
+      params.delete("unused")
+    })
+  }
 
   const isDuplicate = (value, excludeId) =>
     categories.some(
@@ -315,70 +369,114 @@ export default function Categories() {
           </div>
         )}
 
-        <div className="flex flex-col gap-3">
-          {categories.map((cat) => (
-            <div
-              key={cat.id}
-              className="mgmt-item group relative flex items-center gap-3 overflow-hidden rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 pl-5 shadow-ink transition-all duration-200 hover:-translate-y-px hover:border-primary hover:shadow-ink-hover max-[480px]:p-3 max-[480px]:pl-4"
-            >
-              <span
-                aria-hidden="true"
-                className="absolute inset-y-0 left-0 w-1.5"
-                style={{ background: cat.color }}
-              />
-              {editingId === cat.id ? (
-                <div className="flex w-full flex-col gap-3">
-                  <input
-                    className={field}
-                    aria-label="分类名称"
-                    value={editName}
-                    maxLength={12}
-                    onChange={(e) => setEditName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleUpdate()}
-                  />
-                  <div>
-                    <div className="mb-2 text-sm text-ink-soft">图标</div>
-                    <EmojiControl value={editEmoji} onChange={setEditEmoji} />
+        <TaxonomyToolbar
+          kind="分类"
+          keyword={keyword}
+          onKeywordChange={handleKeywordChange}
+          sort={sort}
+          onSortChange={handleSortChange}
+          unusedOnly={unusedOnly}
+          onUnusedToggle={handleUnusedToggle}
+          unusedCount={unusedCount}
+          visibleCount={visibleCategories.length}
+          totalCount={categories.length}
+          onReset={handleResetFilters}
+        />
+
+        {visibleCategories.length === 0 ? (
+          <div className="rounded-sketch-lg border-2 border-dashed border-line bg-card/60 px-5 py-12 text-center">
+            <h3 className="mb-2 font-display text-lg text-ink">
+              {keyword.trim()
+                ? "没有匹配的分类"
+                : unusedOnly
+                  ? "没有未使用的分类"
+                  : "还没有分类"}
+            </h3>
+            <p className="mb-4 text-sm text-ink-soft">
+              {keyword.trim()
+                ? "换个关键词，或清除筛选查看全部分类。"
+                : unusedOnly
+                  ? "每个分类下都有技巧，不需要清理空分类。"
+                  : "先在上面添加一个分类吧。"}
+            </p>
+            {(keyword.trim() || unusedOnly) && (
+              <button type="button" className={`${btnOutline} ${btnSm}`} onClick={handleResetFilters}>
+                清除筛选
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {visibleCategories.map((cat) => (
+              <div
+                key={cat.id}
+                className="mgmt-item group relative flex items-center gap-3 overflow-hidden rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 pl-5 shadow-ink transition-all duration-200 hover:-translate-y-px hover:border-primary hover:shadow-ink-hover max-[480px]:p-3 max-[480px]:pl-4"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 w-1.5"
+                  style={{ background: cat.color }}
+                />
+                {editingId === cat.id ? (
+                  <div className="flex w-full flex-col gap-3">
+                    <input
+                      className={field}
+                      aria-label="分类名称"
+                      value={editName}
+                      maxLength={12}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && handleUpdate()}
+                    />
+                    <div>
+                      <div className="mb-2 text-sm text-ink-soft">图标</div>
+                      <EmojiControl value={editEmoji} onChange={setEditEmoji} />
+                    </div>
+                    <div>
+                      <div className="mb-2 text-sm text-ink-soft">颜色</div>
+                      <ColorControl value={editColor} onPick={setEditColor} />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button type="button" className={`${btnPrimary} ${btnSm}`} onClick={handleUpdate}>保存</button>
+                      <button type="button" className={`${btnOutline} ${btnSm}`} onClick={() => { setEditingId(null); setError("") }}>取消</button>
+                    </div>
                   </div>
-                  <div>
-                    <div className="mb-2 text-sm text-ink-soft">颜色</div>
-                    <ColorControl value={editColor} onPick={setEditColor} />
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <button type="button" className={`${btnPrimary} ${btnSm}`} onClick={handleUpdate}>保存</button>
-                    <button type="button" className={`${btnOutline} ${btnSm}`} onClick={() => { setEditingId(null); setError("") }}>取消</button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sketch-sm border-[1.5px] border-line text-xl shadow-[1px_2px_0_var(--line-soft)]"
-                    style={{ background: cat.color + "33" }}
-                  >
-                    <span aria-hidden="true">{cat.emoji}</span>
-                  </div>
-                  <div className="flex-1">
-                    <div className="font-display text-[15.5px] text-ink">{cat.name}</div>
-                    <div className="text-[13px] tabular-nums text-ink-faint">{countByCat.get(cat.id) || 0} 个技巧</div>
-                  </div>
-                  <div className="flex gap-1.5 opacity-50 transition-opacity duration-200 group-hover:opacity-100 max-md:opacity-100">
-                    <button className={`${btnOutline} ${btnSm}`} onClick={() => startEdit(cat)}>编辑</button>
-                    <button
-                      className={`${btnOutline} ${btnSm} disabled:cursor-not-allowed disabled:opacity-40`}
-                      aria-label={"合并分类 " + cat.name}
-                      title={categories.length < 2 ? "至少需要两个分类才能合并" : undefined}
-                      disabled={categories.length < 2}
-                      onClick={() => startMerge(cat)}
+                ) : (
+                  <>
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sketch-sm border-[1.5px] border-line text-xl shadow-[1px_2px_0_var(--line-soft)]"
+                      style={{ background: cat.color + "33" }}
                     >
-                      合并
-                    </button>
-                    <button className={`${btnDanger} ${btnSm}`} onClick={() => setDeleteId(cat.id)}>删除</button>
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
+                      <span aria-hidden="true">{cat.emoji}</span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        to={"/?cat=" + encodeURIComponent(cat.id)}
+                        title={`查看「${cat.name}」下的技巧`}
+                        className="font-display text-[15.5px] text-ink transition-colors duration-200 hover:text-primary hover:underline"
+                      >
+                        {cat.name}
+                      </Link>
+                      <div className="text-[13px] tabular-nums text-ink-faint">{countByCat.get(cat.id) || 0} 个技巧</div>
+                    </div>
+                    <div className="flex gap-1.5 opacity-50 transition-opacity duration-200 group-hover:opacity-100 max-md:opacity-100">
+                      <button className={`${btnOutline} ${btnSm}`} onClick={() => startEdit(cat)}>编辑</button>
+                      <button
+                        className={`${btnOutline} ${btnSm} disabled:cursor-not-allowed disabled:opacity-40`}
+                        aria-label={"合并分类 " + cat.name}
+                        title={categories.length < 2 ? "至少需要两个分类才能合并" : undefined}
+                        disabled={categories.length < 2}
+                        onClick={() => startMerge(cat)}
+                      >
+                        合并
+                      </button>
+                      <button className={`${btnDanger} ${btnSm}`} onClick={() => setDeleteId(cat.id)}>删除</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
 
         {deleteId && (
           <ConfirmDialog

@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import { useApp } from "../context/useApp"
 import ConfirmDialog from "../components/ConfirmDialog"
 import Select from "../components/Select"
+import TaxonomyToolbar from "../components/TaxonomyToolbar"
+import {
+  countUnusedTaxonomyItems,
+  filterTaxonomyItems,
+  normalizeTaxonomySort,
+} from "../utils/taxonomyFilter"
 import { btnPrimary, btnOutline, btnDanger, btnSm, field, pageTitle, pageEyebrow, pageSubtitle } from "../components/ui"
 
 const editInput =
@@ -18,6 +25,10 @@ export default function Tags() {
   const [mergeTargetId, setMergeTargetId] = useState("")
   const [notice, setNotice] = useState("")
   const [undoSnapshot, setUndoSnapshot] = useState(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const keyword = searchParams.get("q") || ""
+  const sort = normalizeTaxonomySort(searchParams.get("sort"))
+  const unusedOnly = searchParams.get("unused") === "1"
 
   // 提示条保留一段时间供点击撤销，超时自动收起
   useEffect(() => {
@@ -39,6 +50,49 @@ export default function Tags() {
     }
     return counts
   }, [tips])
+
+  const unusedCount = useMemo(
+    () => countUnusedTaxonomyItems(tags, countByTag),
+    [tags, countByTag]
+  )
+  const visibleTags = useMemo(
+    () => filterTaxonomyItems(tags, countByTag, { keyword, sort, unusedOnly }),
+    [tags, countByTag, keyword, sort, unusedOnly]
+  )
+
+  const updateParams = (mutate) => {
+    const next = new URLSearchParams(searchParams)
+    mutate(next)
+    setSearchParams(next, { replace: true })
+  }
+
+  const handleKeywordChange = (value) => {
+    updateParams((params) => {
+      if (value) params.set("q", value)
+      else params.delete("q")
+    })
+  }
+
+  const handleSortChange = (value) => {
+    updateParams((params) => {
+      if (value === "default") params.delete("sort")
+      else params.set("sort", value)
+    })
+  }
+
+  const handleUnusedToggle = () => {
+    updateParams((params) => {
+      if (unusedOnly) params.delete("unused")
+      else params.set("unused", "1")
+    })
+  }
+
+  const handleResetFilters = () => {
+    updateParams((params) => {
+      params.delete("q")
+      params.delete("unused")
+    })
+  }
 
   const isDuplicate = (value, excludeId) =>
     tags.some(
@@ -198,55 +252,99 @@ export default function Tags() {
           </div>
         )}
 
-        <div className="flex flex-col gap-3">
-          {tags.map((tag) => (
-            <div
-              key={tag.id}
-              className="mgmt-item group flex items-center gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-ink transition-all duration-200 hover:-translate-y-px hover:border-primary hover:shadow-ink-hover max-[480px]:p-3"
-            >
-              {editingId === tag.id ? (
-                <>
-                  <input
-                    className={editInput}
-                    aria-label="标签名称"
-                    value={editName}
-                    maxLength={12}
-                    onChange={(e) => setEditName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleUpdate()}
-                  />
-                  <button className={`${btnPrimary} ${btnSm}`} onClick={handleUpdate}>保存</button>
-                  <button className={`${btnOutline} ${btnSm}`} onClick={() => { setEditingId(null); setError("") }}>取消</button>
-                </>
-              ) : (
-                <>
-                  <span
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sketch-sm border-[1.5px] border-line bg-paper-deep text-[15px] font-semibold text-primary shadow-[1px_2px_0_var(--line-soft)]"
-                    aria-hidden="true"
-                  >
-                    #
-                  </span>
-                  <div className="flex-1">
-                    <div className="font-display text-[15.5px] text-ink">{tag.name}</div>
-                    <div className="text-[13px] tabular-nums text-ink-faint">{countByTag.get(tag.id) || 0} 个技巧</div>
-                  </div>
-                  <div className="flex gap-1.5 opacity-50 transition-opacity duration-200 group-hover:opacity-100 max-md:opacity-100">
-                    <button className={`${btnOutline} ${btnSm}`} onClick={() => startEdit(tag)}>编辑</button>
-                    <button
-                      className={`${btnOutline} ${btnSm} disabled:cursor-not-allowed disabled:opacity-40`}
-                      aria-label={"合并标签 " + tag.name}
-                      title={tags.length < 2 ? "至少需要两个标签才能合并" : undefined}
-                      disabled={tags.length < 2}
-                      onClick={() => startMerge(tag)}
+        <TaxonomyToolbar
+          kind="标签"
+          keyword={keyword}
+          onKeywordChange={handleKeywordChange}
+          sort={sort}
+          onSortChange={handleSortChange}
+          unusedOnly={unusedOnly}
+          onUnusedToggle={handleUnusedToggle}
+          unusedCount={unusedCount}
+          visibleCount={visibleTags.length}
+          totalCount={tags.length}
+          onReset={handleResetFilters}
+        />
+
+        {visibleTags.length === 0 ? (
+          <div className="rounded-sketch-lg border-2 border-dashed border-line bg-card/60 px-5 py-12 text-center">
+            <h3 className="mb-2 font-display text-lg text-ink">
+              {keyword.trim()
+                ? "没有匹配的标签"
+                : unusedOnly
+                  ? "没有未使用的标签"
+                  : "还没有标签"}
+            </h3>
+            <p className="mb-4 text-sm text-ink-soft">
+              {keyword.trim()
+                ? "换个关键词，或清除筛选查看全部标签。"
+                : unusedOnly
+                  ? "每个标签都有技巧在用，不需要清理。"
+                  : "先在上面添加一个标签吧。"}
+            </p>
+            {(keyword.trim() || unusedOnly) && (
+              <button type="button" className={`${btnOutline} ${btnSm}`} onClick={handleResetFilters}>
+                清除筛选
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {visibleTags.map((tag) => (
+              <div
+                key={tag.id}
+                className="mgmt-item group flex items-center gap-3 rounded-sketch border-[1.5px] border-line bg-card px-4 py-3 shadow-ink transition-all duration-200 hover:-translate-y-px hover:border-primary hover:shadow-ink-hover max-[480px]:p-3"
+              >
+                {editingId === tag.id ? (
+                  <>
+                    <input
+                      className={editInput}
+                      aria-label="标签名称"
+                      value={editName}
+                      maxLength={12}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && handleUpdate()}
+                    />
+                    <button className={`${btnPrimary} ${btnSm}`} onClick={handleUpdate}>保存</button>
+                    <button className={`${btnOutline} ${btnSm}`} onClick={() => { setEditingId(null); setError("") }}>取消</button>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sketch-sm border-[1.5px] border-line bg-paper-deep text-[15px] font-semibold text-primary shadow-[1px_2px_0_var(--line-soft)]"
+                      aria-hidden="true"
                     >
-                      合并
-                    </button>
-                    <button className={`${btnDanger} ${btnSm}`} onClick={() => setDeleteId(tag.id)}>删除</button>
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
-        </div>
+                      #
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        to={"/?tag=" + encodeURIComponent(tag.id)}
+                        title={`查看带 #${tag.name} 标签的技巧`}
+                        className="font-display text-[15.5px] text-ink transition-colors duration-200 hover:text-primary hover:underline"
+                      >
+                        {tag.name}
+                      </Link>
+                      <div className="text-[13px] tabular-nums text-ink-faint">{countByTag.get(tag.id) || 0} 个技巧</div>
+                    </div>
+                    <div className="flex gap-1.5 opacity-50 transition-opacity duration-200 group-hover:opacity-100 max-md:opacity-100">
+                      <button className={`${btnOutline} ${btnSm}`} onClick={() => startEdit(tag)}>编辑</button>
+                      <button
+                        className={`${btnOutline} ${btnSm} disabled:cursor-not-allowed disabled:opacity-40`}
+                        aria-label={"合并标签 " + tag.name}
+                        title={tags.length < 2 ? "至少需要两个标签才能合并" : undefined}
+                        disabled={tags.length < 2}
+                        onClick={() => startMerge(tag)}
+                      >
+                        合并
+                      </button>
+                      <button className={`${btnDanger} ${btnSm}`} onClick={() => setDeleteId(tag.id)}>删除</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
 
         {deleteId && (
           <ConfirmDialog

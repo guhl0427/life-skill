@@ -172,6 +172,41 @@ describe("Stats 数据健康", () => {
     expect(screen.getByRole("link", { name: /无标签技巧/ })).toHaveTextContent("1")
     expect(screen.getByRole("link", { name: /回收站/ })).toHaveTextContent("1")
   })
+
+  it("空分类与未使用标签入口直达未使用筛选，且不计入回收站关联", () => {
+    localStorage.setItem(
+      "ls_categories",
+      JSON.stringify([
+        { id: "cat-used", name: "在用分类", emoji: "📌", color: "#7EB8A0" },
+        { id: "cat-empty", name: "闲置分类", emoji: "📌", color: "#7EB8A0" },
+      ])
+    )
+    localStorage.setItem(
+      "ls_tags",
+      JSON.stringify([
+        { id: "tag-used", name: "在用标签" },
+        { id: "tag-unused", name: "闲置标签" },
+        { id: "tag-trashed", name: "回收站标签" },
+      ])
+    )
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        { id: "t1", title: "在用", content: "", categoryId: "cat-used", tagIds: ["tag-used"], createdAt: 1, updatedAt: 1 },
+        { id: "t2", title: "已删", content: "", categoryId: "cat-empty", tagIds: ["tag-trashed"], deletedAt: 2, createdAt: 1, updatedAt: 2 },
+      ])
+    )
+
+    renderStats()
+
+    const catLink = screen.getByRole("link", { name: /空分类/ })
+    expect(catLink).toHaveAttribute("href", "/categories?unused=1")
+    expect(catLink).toHaveTextContent("1")
+
+    const tagLink = screen.getByRole("link", { name: /未使用标签/ })
+    expect(tagLink).toHaveAttribute("href", "/tags?unused=1")
+    expect(tagLink).toHaveTextContent("2")
+  })
 })
 
 describe("Stats 近 7 天活跃度", () => {
