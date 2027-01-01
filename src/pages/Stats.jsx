@@ -113,6 +113,7 @@ export default function Stats() {
       .slice(0, 5)
 
     const untagged = active.filter((t) => !(t.tagIds || []).length).length
+    const unusedTagsCount = tags.filter((tag) => (tagCount.get(tag.id) || 0) === 0).length
     const trashedCount = tips.filter((t) => t.deletedAt).length
     const neverUsed = total - usedTips
     const staleUsageCount = active.filter((tip) => isStaleUsage(tip)).length
@@ -143,7 +144,7 @@ export default function Stats() {
 
     return {
       total, starred, usedCats, unusedCats, uncategorizedStat,
-      tagCounts, untagged, trashedCount,
+      tagCounts, untagged, unusedTagsCount, trashedCount,
       totalUsage, usedTips, neverUsed, staleUsageCount, topUsed, staleTips,
       week, weekMax, streak, heatmap, categoryUsage,
     }
@@ -547,9 +548,13 @@ export default function Stats() {
           <span className="text-[13px] text-ink-soft">⏰ 久未使用技巧</span>
           <span className="font-display text-xl tabular-nums text-primary">{stats.staleUsageCount}</span>
         </Link>
-        <Link to="/categories" className={quickLink}>
+        <Link to="/categories?unused=1" className={quickLink}>
           <span className="text-[13px] text-ink-soft">📋 空分类</span>
           <span className="font-display text-xl tabular-nums text-primary">{stats.unusedCats.length}</span>
+        </Link>
+        <Link to="/tags?unused=1" className={quickLink}>
+          <span className="text-[13px] text-ink-soft">🏷️ 未使用标签</span>
+          <span className="font-display text-xl tabular-nums text-primary">{stats.unusedTagsCount}</span>
         </Link>
         <Link to="/trash" className={quickLink}>
           <span className="text-[13px] text-ink-soft">🗑️ 回收站</span>
