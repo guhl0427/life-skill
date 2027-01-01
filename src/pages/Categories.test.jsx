@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { render, screen, fireEvent, within } from "@testing-library/react"
+import { MemoryRouter, useLocation } from "react-router-dom"
 import { AppProvider } from "../context/AppContext"
 import Categories from "./Categories"
 
@@ -7,11 +8,19 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-function renderCategories() {
+function LocationProbe() {
+  const location = useLocation()
+  return <div data-testid="location" hidden>{location.pathname + location.search}</div>
+}
+
+function renderCategories(initialEntries = ["/categories"]) {
   return render(
-    <AppProvider>
-      <Categories />
-    </AppProvider>
+    <MemoryRouter initialEntries={initialEntries}>
+      <LocationProbe />
+      <AppProvider>
+        <Categories />
+      </AppProvider>
+    </MemoryRouter>
   )
 }
 
@@ -93,5 +102,132 @@ describe("Categories 删除与合并撤销", () => {
 
     expect(screen.queryByRole("button", { name: "撤销" })).not.toBeInTheDocument()
     expect(storedCategories().filter((c) => c.name === "收纳整理")).toHaveLength(1)
+  })
+})
+
+describe("Categories 查找、排序与未使用筛选", () => {
+  function seedFixtures() {
+    localStorage.setItem(
+      "ls_categories",
+      JSON.stringify([
+        { id: "c1", name: "厨房清洁", emoji: "🍳", color: "#7EB8A0" },
+        { id: "c2", name: "收纳整理", emoji: "📦", color: "#7EB8A0" },
+        { id: "c3", name: "闲置角落", emoji: "📌", color: "#7EB8A0" },
+        { id: "c4", name: "数码技巧", emoji: "💻", color: "#7EB8A0" },
+        { id: "c5", name: "植物养护", emoji: "🪴", color: "#7EB8A0" },
+      ])
+    )
+    const makeTip = (id, categoryId, deletedAt = null) => ({
+      id,
+      title: id,
+      content: "",
+      categoryId,
+      tagIds: [],
+      starred: false,
+      deletedAt,
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        makeTip("t1", "c1"),
+        makeTip("t2", "c1"),
+        makeTip("t3", "c1"),
+        makeTip("t4", "c2"),
+        makeTip("t5", "c4"),
+        makeTip("t6", "c4"),
+        // 只有回收站技巧引用的分类仍视为未使用
+        makeTip("t7", "c3", 99),
+      ])
+    )
+  }
+
+  const visibleNames = () =>
+    Array.from(document.querySelectorAll(".mgmt-item")).map(
+      (row) => within(row).getByRole("link").textContent
+    )
+
+  it("支持关键词搜索、清空搜索与无匹配时清除筛选", () => {
+    seedFixtures()
+    renderCategories()
+
+    const input = screen.getByLabelText("搜索分类")
+    fireEvent.change(input, { target: { value: " 清洁 " } })
+    expect(visibleNames()).toEqual(["厨房清洁"])
+    expect(screen.getByText("显示 1 / 共 5 个分类")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "清空分类搜索" }))
+    expect(visibleNames()).toHaveLength(5)
+
+    fireEvent.change(screen.getByLabelText("搜索分类"), { target: { value: "不存在" } })
+    expect(screen.getByText("没有匹配的分类")).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole("button", { name: "清除筛选" })[0])
+    expect(visibleNames()).toHaveLength(5)
+    expect(screen.getByLabelText("搜索分类")).toHaveValue("")
+  })
+
+  it("支持只看未使用筛选、URL 参数直达及组合筛选", () => {
+    seedFixtures()
+    renderCategories()
+
+    const chip = screen.getByRole("button", { name: /只看未使用/ })
+    expect(chip).toHaveAttribute("aria-pressed", "false")
+    fireEvent.click(chip)
+
+    expect(chip).toHaveAttribute("aria-pressed", "true")
+    expect(visibleNames()).toEqual(["闲置角落", "植物养护"])
+    expect(screen.getByTestId("location").textContent).toContain("unused=1")
+
+    fireEvent.change(screen.getByLabelText("搜索分类"), { target: { value: "植物" } })
+    expect(visibleNames()).toEqual(["植物养护"])
+
+    fireEvent.click(screen.getByRole("button", { name: "清除筛选" }))
+    expect(visibleNames()).toHaveLength(5)
+    expect(screen.getByTestId("location").textContent).not.toContain("unused=1")
+    expect(screen.getByTestId("location").textContent).not.toContain("q=")
+  })
+
+  it("从 ?unused=1 进入时直接展示未使用分类", () => {
+    seedFixtures()
+    renderCategories(["/categories?unused=1"])
+    expect(screen.getByRole("button", { name: /只看未使用/ })).toHaveAttribute("aria-pressed", "true")
+    expect(visibleNames()).toEqual(["闲置角落", "植物养护"])
+  })
+
+  it("没有未使用分类时展示对应空状态提示", () => {
+    localStorage.clear()
+    localStorage.setItem(
+      "ls_categories",
+      JSON.stringify([{ id: "only", name: "唯一分类", emoji: "📌", color: "#7EB8A0" }])
+    )
+    localStorage.setItem(
+      "ls_tips",
+      JSON.stringify([
+        { id: "t1", title: "技巧", content: "", categoryId: "only", tagIds: [], createdAt: 1, updatedAt: 1 },
+      ])
+    )
+    renderCategories(["/categories?unused=1"])
+    expect(screen.getByText("没有未使用的分类")).toBeInTheDocument()
+  })
+
+  it("支持按技巧数与名称排序，且名称链接指向首页对应分类筛选", () => {
+    seedFixtures()
+    renderCategories()
+
+    fireEvent.click(screen.getByLabelText("分类排序"))
+    fireEvent.click(screen.getByRole("option", { name: "技巧最多" }))
+    expect(visibleNames()).toEqual(["厨房清洁", "数码技巧", "收纳整理", "闲置角落", "植物养护"])
+
+    fireEvent.click(screen.getByLabelText("分类排序"))
+    fireEvent.click(screen.getByRole("option", { name: "技巧最少" }))
+    expect(visibleNames()).toEqual(["闲置角落", "植物养护", "收纳整理", "数码技巧", "厨房清洁"])
+
+    fireEvent.click(screen.getByLabelText("分类排序"))
+    fireEvent.click(screen.getByRole("option", { name: "名称排序" }))
+    const sorted = [...visibleNames()].sort((a, b) => a.localeCompare(b, "zh"))
+    expect(visibleNames()).toEqual(sorted)
+
+    expect(screen.getByRole("link", { name: "收纳整理" })).toHaveAttribute("href", "/?cat=c2")
   })
 })
