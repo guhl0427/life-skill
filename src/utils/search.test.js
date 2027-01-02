@@ -268,3 +268,98 @@ describe("搜索语法（#标签 与 -排除词）", () => {
     expect(splitByKeywords("省钱收纳", "-#省钱")).toEqual([{ text: "省钱收纳", match: false }])
   })
 })
+
+describe("搜索语法（引号短语）", () => {
+  it("parseQuery 支持英文直引号与中文弯引号短语，并兼容组合操作符", () => {
+    expect(parseQuery('厨房 "10 分钟" “小苏打 白醋” -"钢丝球 清洁" #"厨房 收纳" -#"厨房 收纳"')).toEqual({
+      keywords: ["厨房", "10 分钟", "小苏打 白醋"],
+      tags: ["厨房 收纳"],
+      excludes: ["钢丝球 清洁"],
+      excludeTags: ["厨房 收纳"],
+    })
+  })
+
+  it("短语内部多余空白会折叠，未闭合引号按剩余内容匹配，弯引号可接受直引号收尾", () => {
+    expect(parseQuery('"小苏打   白醋"').keywords).toEqual(["小苏打 白醋"])
+    expect(parseQuery('"10 分').keywords).toEqual(["10 分"])
+    expect(parseQuery('“10 分"').keywords).toEqual(["10 分"])
+  })
+
+  it("空引号或单独引号不会生成空排除词，也不会把所有结果过滤掉", () => {
+    const parsed = parseQuery('-"" #"" -#""')
+    expect(parsed.excludes).toEqual([])
+    expect(parsed.excludeTags).toEqual([])
+    expect(parsed.tags).toEqual([])
+    expect(parsed.keywords).not.toContain("")
+    expect(parsed.keywords.length).toBeGreaterThan(0)
+
+    expect(parseQuery('"').keywords).toEqual(['"'])
+    expect(matchesTip(richTip, '-""', categoryMap, tagMap)).toBe(false)
+  })
+
+  it("引号短语只匹配连续片段，不跨字段也不匹配分散出现的词", () => {
+    const contiguous = { id: "p1", title: "水垢清洁", content: "倒入后静置 10 分钟即可", categoryId: null, tagIds: [] }
+    const scattered = { id: "p2", title: "煮蛋计时", content: "准备 10 个鸡蛋，再静置 5 分钟", categoryId: null, tagIds: [] }
+    const crossLine = { id: "p3", title: "混合配方", content: "小苏打\n白醋", categoryId: null, tagIds: [] }
+
+    expect(matchesTip(contiguous, "10 分钟", categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(scattered, "10 分钟", categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(contiguous, '"10 分钟"', categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(contiguous, "“10 分钟”", categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(scattered, '"10 分钟"', categoryMap, tagMap)).toBe(false)
+
+    expect(matchesTip(crossLine, "小苏打 白醋", categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(crossLine, '"小苏打 白醋"', categoryMap, tagMap)).toBe(false)
+  })
+
+  it("引号短语可匹配耗时等元信息字段", () => {
+    const otherDuration = { ...richTip, id: "p4", content: "十分钟后擦净", duration: "10 分钟左右" }
+    expect(matchesTip(richTip, '"10 分钟"', categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(otherDuration, '"10 分钟"', categoryMap, tagMap)).toBe(true)
+    expect(matchesTip({ ...richTip, duration: "20 分钟" }, '"10 分钟"', categoryMap, tagMap)).toBe(false)
+  })
+
+  it('-"短语" 只排除包含连续短语的条目，分散出现相同词时不误剔除', () => {
+    const contiguous = { id: "e1", title: "清洁提醒", content: "钢丝球 清洁容易刮花表面", categoryId: null, tagIds: [] }
+    const scattered = { id: "e2", title: "清洁提醒", content: "别用钢丝球，清洁后冲净即可", categoryId: null, tagIds: [] }
+
+    expect(matchesTip(contiguous, '-"钢丝球 清洁"', categoryMap, tagMap)).toBe(false)
+    expect(matchesTip(scattered, '-"钢丝球 清洁"', categoryMap, tagMap)).toBe(true)
+    expect(matchesTip(scattered, "-钢丝球 -清洁", categoryMap, tagMap)).toBe(false)
+  })
+
+  it('#"短语" 与 -#"短语" 只按标签字段匹配含空格或标签名片段', () => {
+    const spacedTagMap = new Map([...tagMap, ["tag-space", { id: "tag-space", name: "厨房 收纳" }]])
+    const withTag = { id: "s1", title: "抽屉整理", content: "利用分隔盒", categoryId: null, tagIds: ["tag-space"] }
+    const withoutTag = { id: "s2", title: "厨房 收纳心得", content: "利用分隔盒", categoryId: null, tagIds: [] }
+
+    expect(matchesTip(withTag, '#"厨房 收纳"', categoryMap, spacedTagMap)).toBe(true)
+    expect(matchesTip(withoutTag, '#"厨房 收纳"', categoryMap, spacedTagMap)).toBe(false)
+    expect(matchesTip(withTag, '-#"厨房 收纳"', categoryMap, spacedTagMap)).toBe(false)
+    expect(matchesTip(withoutTag, '-#"厨房 收纳"', categoryMap, spacedTagMap)).toBe(true)
+  })
+
+  it("短语命中参与摘要与高亮，整段短语作为一个高亮片段", () => {
+    const longContent = "前".repeat(60) + "静置 10 分钟后擦干" + "后".repeat(60)
+    const item = { ...richTip, content: longContent }
+    const excerpt = getMatchExcerpt(item, '"10 分钟"', categoryMap, tagMap)
+
+    expect(excerpt).not.toBeNull()
+    expect(excerpt.label).toBe("")
+    expect(excerpt.text).toContain("10 分钟")
+
+    const parts = splitByKeywords("浸泡 10 分钟后擦净", '"10 分钟"')
+    expect(parts.filter((part) => part.match)).toEqual([{ text: "10 分钟", match: true }])
+  })
+
+  it("带引号的精确标题获得额外相关度加分，纯排除短语得分为 0", () => {
+    const exact = { id: "a", title: "厨房收纳", content: "", categoryId: null, tagIds: [], createdAt: 1 }
+    const partial = { id: "b", title: "厨房收纳小技巧", content: "", categoryId: null, tagIds: [], createdAt: 2 }
+
+    expect(getRelevanceScore(exact, '"厨房收纳"', categoryMap, tagMap)).toBe(
+      getRelevanceScore(exact, "厨房收纳", categoryMap, tagMap)
+    )
+    expect(sortByRelevance([partial, exact], '"厨房收纳"', categoryMap, tagMap).map((item) => item.id)).toEqual(["a", "b"])
+    expect(getRelevanceScore(richTip, '-"静置十分钟"', categoryMap, tagMap)).toBe(0)
+  })
+})
