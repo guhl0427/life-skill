@@ -1,24 +1,70 @@
-// 解析搜索语法：#标签 只匹配标签名，-词 排除包含该词的条目，-#标签 排除带对应标签的条目，其余按普通关键词处理
+// 分词并识别前缀类型；支持 "短语" 与中文弯引号 “短语” 包裹含空格的内容，未闭合引号按剩余文本处理
+function tokenizeQuery(query) {
+  const input = String(query || "")
+  const tokens = []
+  let i = 0
+
+  while (i < input.length) {
+    while (i < input.length && /\s/.test(input[i])) i++
+    if (i >= input.length) break
+    const start = i
+
+    let type = "keyword"
+    if (input.startsWith("-#", i)) {
+      type = "excludeTag"
+      i += 2
+    } else if (input[i] === "#") {
+      type = "tag"
+      i += 1
+    } else if (input[i] === "-") {
+      type = "exclude"
+      i += 1
+    }
+
+    let value = ""
+    const ch = input[i]
+    if (ch === '"' || ch === "“") {
+      const closeChar = ch === "“" ? "”" : '"'
+      let end = i + 1
+      while (
+        end < input.length &&
+        input[end] !== closeChar &&
+        !(ch === "“" && input[end] === '"')
+      ) {
+        end++
+      }
+      value = input.slice(i + 1, end)
+      i = end < input.length ? end + 1 : input.length
+    } else {
+      while (i < input.length && !/\s/.test(input[i])) i++
+      const prefixLength = type === "keyword" ? 0 : type === "excludeTag" ? 2 : 1
+      value = input.slice(start + prefixLength, i)
+      if (type === "tag" || type === "excludeTag") value = value.replace(/^#+/, "")
+    }
+
+    value = value.replace(/\s+/g, " ").trim().toLowerCase()
+    if (value) {
+      tokens.push({ type, value })
+    } else {
+      // 仅有 #、- 或空引号时按普通文本处理，避免空排除词把所有结果都过滤掉
+      const raw = input.slice(start, i).trim().toLowerCase()
+      if (raw) tokens.push({ type: "keyword", value: raw })
+    }
+  }
+  return tokens
+}
+
+// 解析搜索语法：#标签 只匹配标签名，-词 排除包含该词的条目，-#标签 排除带对应标签的条目，"短语"/“短语” 精确匹配连续片段
 export function parseQuery(query) {
-  const tokens = (query || "").toLowerCase().split(/\s+/).filter(Boolean)
   const keywords = []
   const tags = []
   const excludes = []
   const excludeTags = []
-  for (const token of tokens) {
-    if (token.startsWith("-#")) {
-      const excludeTag = token.slice(2).replace(/^#+/, "")
-      if (excludeTag) excludeTags.push(excludeTag)
-      else keywords.push(token)
-    } else if (token.startsWith("#") && token.length > 1) {
-      const tag = token.replace(/^#+/, "")
-      if (tag) tags.push(tag)
-      else keywords.push(token)
-    } else if (token.startsWith("-") && token.length > 1) {
-      excludes.push(token.slice(1))
-    } else {
-      keywords.push(token)
-    }
+  for (const token of tokenizeQuery(query)) {
+    if (token.type === "excludeTag") excludeTags.push(token.value)
+    else if (token.type === "tag") tags.push(token.value)
+    else if (token.type === "exclude") excludes.push(token.value)
+    else keywords.push(token.value)
   }
   return { keywords, tags, excludes, excludeTags }
 }
@@ -125,12 +171,13 @@ export function getRelevanceScore(tip, query, categoryMap, tagMap) {
       if (tagText.includes(tag)) score += TAG_QUERY_WEIGHT
     }
   }
-  // 标题与查询完全一致时额外加分，让精确命中的技巧排在最前
+  // 标题与查询完全一致时额外加分（含单个引号短语去掉引号后的精确标题），让精确命中的技巧排在最前
+  const exactQuery = keywords.length === 1 ? keywords[0] : (query || "").trim().toLowerCase()
   if (
     tags.length === 0 &&
     excludes.length === 0 &&
     excludeTags.length === 0 &&
-    fields.title.trim().toLowerCase() === (query || "").trim().toLowerCase()
+    fields.title.trim().toLowerCase() === exactQuery
   ) {
     score += TITLE_EXACT_BONUS
   }
